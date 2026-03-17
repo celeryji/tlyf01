@@ -1288,6 +1288,40 @@ export default function RailwayPaymentManagement() {
                           </div>
                         </div>
                       ))}
+                      
+                      {/* 合计行 */}
+                      <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
+                        <div className="flex gap-3 items-center">
+                          <div className="flex-1 min-w-[150px]">
+                            <Label className="text-xs text-gray-500">合计</Label>
+                            <div className="font-semibold text-gray-900">共 {receivable.waybills.length} 条</div>
+                          </div>
+                          <div className="w-28">
+                            <Label className="text-xs text-gray-500">结算数量合计</Label>
+                            <div className="font-semibold text-gray-900">
+                              {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.settlementQuantity) || 0), 0).toLocaleString('zh-CN')}
+                            </div>
+                          </div>
+                          <div className="flex-1 min-w-[140px]">
+                            <Label className="text-xs text-gray-500">应收含税金额合计</Label>
+                            <div className="font-semibold text-gray-900">
+                              {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </div>
+                          </div>
+                          <div className="flex-1 min-w-[140px]">
+                            <Label className="text-xs text-gray-500">应收未税金额合计</Label>
+                            <div className="font-semibold text-gray-900">
+                              {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </div>
+                          </div>
+                          <div className="w-28 flex-shrink-0">
+                            <Label className="text-xs text-gray-500">应收税额合计</Label>
+                            <div className="font-semibold text-gray-900">
+                              {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
