@@ -517,7 +517,7 @@ export default function RailwayPaymentManagement() {
 
       {/* 新增对话框 */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-        <DialogContent className="w-auto min-w-[600px] max-w-[90vw] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>新增应付单</DialogTitle>
             <DialogDescription>填写应付单信息及明细数据</DialogDescription>
@@ -542,7 +542,7 @@ export default function RailwayPaymentManagement() {
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
-                    <div className="flex flex-wrap gap-3 items-end">
+                    <div className="flex gap-3 items-end">
                       <div className="flex-1 min-w-[150px]">
                         <Label className="text-xs text-gray-500">发票类型</Label>
                         <Select
@@ -596,7 +596,7 @@ export default function RailwayPaymentManagement() {
                           className="bg-white"
                         />
                       </div>
-                      <div className="w-28">
+                      <div className="w-28 flex-shrink-0">
                         <Label className="text-xs text-gray-500">应付税额</Label>
                         <Input
                           type="number"
@@ -612,7 +612,7 @@ export default function RailwayPaymentManagement() {
                           size="sm" 
                           variant="ghost" 
                           onClick={() => handleRemoveDetail(index)}
-                          className="text-red-600 hover:bg-red-50 self-end"
+                          className="text-red-600 hover:bg-red-50 self-end flex-shrink-0"
                         >
                           删除
                         </Button>
@@ -632,7 +632,7 @@ export default function RailwayPaymentManagement() {
 
       {/* 编辑对话框 */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="w-auto min-w-[600px] max-w-[90vw] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>编辑应付单</DialogTitle>
             <DialogDescription>修改应付单信息及明细数据</DialogDescription>
@@ -656,7 +656,7 @@ export default function RailwayPaymentManagement() {
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
-                    <div className="flex flex-wrap gap-3 items-end">
+                    <div className="flex gap-3 items-end">
                       <div className="flex-1 min-w-[150px]">
                         <Label className="text-xs text-gray-500">发票类型</Label>
                         <Select
@@ -710,7 +710,7 @@ export default function RailwayPaymentManagement() {
                           className="bg-white"
                         />
                       </div>
-                      <div className="w-28">
+                      <div className="w-28 flex-shrink-0">
                         <Label className="text-xs text-gray-500">应付税额</Label>
                         <Input
                           type="number"
@@ -726,7 +726,7 @@ export default function RailwayPaymentManagement() {
                           size="sm" 
                           variant="ghost" 
                           onClick={() => handleRemoveDetail(index)}
-                          className="text-red-600 hover:bg-red-50 self-end"
+                          className="text-red-600 hover:bg-red-50 self-end flex-shrink-0"
                         >
                           删除
                         </Button>
