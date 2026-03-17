@@ -134,10 +134,20 @@ export default function RailwayPaymentManagement() {
       invoiceType: InvoiceType;
       taxRate: number;
       payableAmountWithTax: string;
+      payableAmountWithoutTax: string;
+      payableTaxAmount: string;
+      isManualEdit?: boolean; // 标记应付未税金额是否手工修改过
     }>;
   }>({
     paymentNo: '',
-    details: [{ invoiceType: '增值税普票', taxRate: 0, payableAmountWithTax: '' }],
+    details: [{ 
+      invoiceType: '增值税普票', 
+      taxRate: 0, 
+      payableAmountWithTax: '', 
+      payableAmountWithoutTax: '', 
+      payableTaxAmount: '',
+      isManualEdit: false 
+    }],
   });
 
   const toggleRow = (id: string) => {
@@ -165,7 +175,14 @@ export default function RailwayPaymentManagement() {
   const handleAddDetail = () => {
     setFormData({
       ...formData,
-      details: [...formData.details, { invoiceType: '增值税普票', taxRate: 0, payableAmountWithTax: '' }],
+      details: [...formData.details, { 
+        invoiceType: '增值税普票', 
+        taxRate: 0, 
+        payableAmountWithTax: '', 
+        payableAmountWithoutTax: '', 
+        payableTaxAmount: '',
+        isManualEdit: false 
+      }],
     });
   };
 
@@ -180,33 +197,81 @@ export default function RailwayPaymentManagement() {
 
   const handleDetailChange = (index: number, field: string, value: string | number) => {
     const newDetails = [...formData.details];
+    
     if (field === 'invoiceType') {
       newDetails[index] = {
         ...newDetails[index],
         invoiceType: value as InvoiceType,
         taxRate: value === '增值税专票' ? 9 : 0,
       };
+      // 如果应付含税金额已填写且未手工修改过，重新计算
+      const amountWithTax = parseFloat(newDetails[index].payableAmountWithTax) || 0;
+      if (amountWithTax > 0 && !newDetails[index].isManualEdit) {
+        const rate = value === '增值税专票' ? 9 : 0;
+        const amountWithoutTax = rate > 0 
+          ? Math.round((amountWithTax / (1 + rate / 100)) * 100) / 100 
+          : amountWithTax;
+        const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
+        newDetails[index].payableAmountWithoutTax = amountWithoutTax.toFixed(2);
+        newDetails[index].payableTaxAmount = taxAmount.toFixed(2);
+      }
     } else if (field === 'taxRate') {
       newDetails[index].taxRate = Number(value);
+      // 如果应付含税金额已填写且未手工修改过，重新计算
+      const amountWithTax = parseFloat(newDetails[index].payableAmountWithTax) || 0;
+      if (amountWithTax > 0 && !newDetails[index].isManualEdit) {
+        const rate = Number(value);
+        const amountWithoutTax = rate > 0 
+          ? Math.round((amountWithTax / (1 + rate / 100)) * 100) / 100 
+          : amountWithTax;
+        const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
+        newDetails[index].payableAmountWithoutTax = amountWithoutTax.toFixed(2);
+        newDetails[index].payableTaxAmount = taxAmount.toFixed(2);
+      }
     } else if (field === 'payableAmountWithTax') {
       newDetails[index].payableAmountWithTax = value as string;
+      // 自动计算应付未税金额和应付税额（如果未手工修改过）
+      const amountWithTax = parseFloat(value as string) || 0;
+      if (amountWithTax > 0 && !newDetails[index].isManualEdit) {
+        const rate = newDetails[index].taxRate;
+        const amountWithoutTax = rate > 0 
+          ? Math.round((amountWithTax / (1 + rate / 100)) * 100) / 100 
+          : amountWithTax;
+        const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
+        newDetails[index].payableAmountWithoutTax = amountWithoutTax.toFixed(2);
+        newDetails[index].payableTaxAmount = taxAmount.toFixed(2);
+      } else if (amountWithTax === 0) {
+        // 如果清空了应付含税金额，也清空其他字段
+        newDetails[index].payableAmountWithoutTax = '';
+        newDetails[index].payableTaxAmount = '';
+      }
+    } else if (field === 'payableAmountWithoutTax') {
+      // 手工修改应付未税金额
+      newDetails[index].payableAmountWithoutTax = value as string;
+      newDetails[index].isManualEdit = true;
+      // 根据手工修改的未税金额重新计算税额
+      const amountWithTax = parseFloat(newDetails[index].payableAmountWithTax) || 0;
+      const amountWithoutTax = parseFloat(value as string) || 0;
+      const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
+      newDetails[index].payableTaxAmount = taxAmount.toFixed(2);
     }
+    
     setFormData({ ...formData, details: newDetails });
   };
 
   const handleAddSubmit = () => {
     const newDetails: PaymentDetail[] = formData.details.map((d, index) => {
       const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
-      const amountWithoutTax = d.taxRate > 0 ? amountWithTax / (1 + d.taxRate / 100) : amountWithTax;
-      const taxAmount = amountWithTax - amountWithoutTax;
+      const amountWithoutTax = parseFloat(d.payableAmountWithoutTax) || 0;
+      const taxAmount = parseFloat(d.payableTaxAmount) || 0;
       
       return {
         id: `${Date.now()}-${index}`,
         invoiceType: d.invoiceType,
         taxRate: d.taxRate,
         payableAmountWithTax: amountWithTax,
-        payableAmountWithoutTax: Math.round(amountWithoutTax * 100) / 100,
-        payableTaxAmount: Math.round(taxAmount * 100) / 100,
+        payableAmountWithoutTax: amountWithoutTax,
+        payableTaxAmount: taxAmount,
       };
     });
 
@@ -224,7 +289,14 @@ export default function RailwayPaymentManagement() {
     setIsAddDialogOpen(false);
     setFormData({
       paymentNo: '',
-      details: [{ invoiceType: '增值税普票', taxRate: 0, payableAmountWithTax: '' }],
+      details: [{ 
+        invoiceType: '增值税普票', 
+        taxRate: 0, 
+        payableAmountWithTax: '', 
+        payableAmountWithoutTax: '', 
+        payableTaxAmount: '',
+        isManualEdit: false 
+      }],
     });
   };
 
@@ -236,6 +308,9 @@ export default function RailwayPaymentManagement() {
         invoiceType: d.invoiceType,
         taxRate: d.taxRate,
         payableAmountWithTax: d.payableAmountWithTax.toString(),
+        payableAmountWithoutTax: d.payableAmountWithoutTax.toString(),
+        payableTaxAmount: d.payableTaxAmount.toString(),
+        isManualEdit: true, // 编辑时默认认为是手工修改过的，保持原有值
       })),
     });
     setIsEditDialogOpen(true);
@@ -246,16 +321,16 @@ export default function RailwayPaymentManagement() {
 
     const updatedDetails: PaymentDetail[] = formData.details.map((d, index) => {
       const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
-      const amountWithoutTax = d.taxRate > 0 ? amountWithTax / (1 + d.taxRate / 100) : amountWithTax;
-      const taxAmount = amountWithTax - amountWithoutTax;
+      const amountWithoutTax = parseFloat(d.payableAmountWithoutTax) || 0;
+      const taxAmount = parseFloat(d.payableTaxAmount) || 0;
       
       return {
         id: editingRecord.details[index]?.id || `${Date.now()}-${index}`,
         invoiceType: d.invoiceType,
         taxRate: d.taxRate,
         payableAmountWithTax: amountWithTax,
-        payableAmountWithoutTax: Math.round(amountWithoutTax * 100) / 100,
-        payableTaxAmount: Math.round(taxAmount * 100) / 100,
+        payableAmountWithoutTax: amountWithoutTax,
+        payableTaxAmount: taxAmount,
       };
     });
 
@@ -273,7 +348,14 @@ export default function RailwayPaymentManagement() {
     setEditingRecord(null);
     setFormData({
       paymentNo: '',
-      details: [{ invoiceType: '增值税普票', taxRate: 0, payableAmountWithTax: '' }],
+      details: [{ 
+        invoiceType: '增值税普票', 
+        taxRate: 0, 
+        payableAmountWithTax: '', 
+        payableAmountWithoutTax: '', 
+        payableTaxAmount: '',
+        isManualEdit: false 
+      }],
     });
   };
 
@@ -459,60 +541,87 @@ export default function RailwayPaymentManagement() {
               </div>
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
-                  <div key={index} className="grid grid-cols-12 gap-2 items-end p-3 bg-gray-50 rounded-lg">
-                    <div className="col-span-3">
-                      <Label className="text-xs text-gray-500">发票类型</Label>
-                      <Select
-                        value={detail.invoiceType}
-                        onValueChange={(value) => handleDetailChange(index, 'invoiceType', value)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {invoiceTypes.map(type => (
-                            <SelectItem key={type} value={type}>{type}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="col-span-2">
-                      <Label className="text-xs text-gray-500">税率</Label>
-                      <Select
-                        value={detail.taxRate.toString()}
-                        onValueChange={(value) => handleDetailChange(index, 'taxRate', value)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {taxRates.map(rate => (
-                            <SelectItem key={rate} value={rate.toString()}>{rate}%</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="col-span-5">
-                      <Label className="text-xs text-gray-500">应付含税金额</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={detail.payableAmountWithTax}
-                        onChange={(e) => handleDetailChange(index, 'payableAmountWithTax', e.target.value)}
-                        placeholder="输入金额"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      {formData.details.length > 1 && (
-                        <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          onClick={() => handleRemoveDetail(index)}
-                          className="text-red-600 hover:bg-red-50"
+                  <div key={index} className="p-4 bg-gray-50 rounded-lg">
+                    <div className="grid grid-cols-12 gap-3 items-end mb-3">
+                      <div className="col-span-3">
+                        <Label className="text-xs text-gray-500">发票类型</Label>
+                        <Select
+                          value={detail.invoiceType}
+                          onValueChange={(value) => handleDetailChange(index, 'invoiceType', value)}
                         >
-                          删除
-                        </Button>
-                      )}
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {invoiceTypes.map(type => (
+                              <SelectItem key={type} value={type}>{type}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-2">
+                        <Label className="text-xs text-gray-500">税率</Label>
+                        <Select
+                          value={detail.taxRate.toString()}
+                          onValueChange={(value) => handleDetailChange(index, 'taxRate', value)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {taxRates.map(rate => (
+                              <SelectItem key={rate} value={rate.toString()}>{rate}%</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-3">
+                        <Label className="text-xs text-gray-500">应付含税金额</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={detail.payableAmountWithTax}
+                          onChange={(e) => handleDetailChange(index, 'payableAmountWithTax', e.target.value)}
+                          placeholder="输入金额"
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <Label className="text-xs text-gray-500">应付未税金额</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={detail.payableAmountWithoutTax}
+                          onChange={(e) => handleDetailChange(index, 'payableAmountWithoutTax', e.target.value)}
+                          placeholder="自动计算/可修改"
+                          className="bg-white"
+                        />
+                      </div>
+                      <div className="col-span-1">
+                        {formData.details.length > 1 && (
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            onClick={() => handleRemoveDetail(index)}
+                            className="text-red-600 hover:bg-red-50 mt-5"
+                          >
+                            删除
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-12 gap-3">
+                      <div className="col-span-5"></div>
+                      <div className="col-span-3">
+                        <Label className="text-xs text-gray-500">应付税额</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={detail.payableTaxAmount}
+                          readOnly
+                          className="bg-gray-100"
+                          placeholder="自动计算"
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -551,60 +660,87 @@ export default function RailwayPaymentManagement() {
               </div>
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
-                  <div key={index} className="grid grid-cols-12 gap-2 items-end p-3 bg-gray-50 rounded-lg">
-                    <div className="col-span-3">
-                      <Label className="text-xs text-gray-500">发票类型</Label>
-                      <Select
-                        value={detail.invoiceType}
-                        onValueChange={(value) => handleDetailChange(index, 'invoiceType', value)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {invoiceTypes.map(type => (
-                            <SelectItem key={type} value={type}>{type}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="col-span-2">
-                      <Label className="text-xs text-gray-500">税率</Label>
-                      <Select
-                        value={detail.taxRate.toString()}
-                        onValueChange={(value) => handleDetailChange(index, 'taxRate', value)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {taxRates.map(rate => (
-                            <SelectItem key={rate} value={rate.toString()}>{rate}%</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="col-span-5">
-                      <Label className="text-xs text-gray-500">应付含税金额</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={detail.payableAmountWithTax}
-                        onChange={(e) => handleDetailChange(index, 'payableAmountWithTax', e.target.value)}
-                        placeholder="输入金额"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      {formData.details.length > 1 && (
-                        <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          onClick={() => handleRemoveDetail(index)}
-                          className="text-red-600 hover:bg-red-50"
+                  <div key={index} className="p-4 bg-gray-50 rounded-lg">
+                    <div className="grid grid-cols-12 gap-3 items-end mb-3">
+                      <div className="col-span-3">
+                        <Label className="text-xs text-gray-500">发票类型</Label>
+                        <Select
+                          value={detail.invoiceType}
+                          onValueChange={(value) => handleDetailChange(index, 'invoiceType', value)}
                         >
-                          删除
-                        </Button>
-                      )}
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {invoiceTypes.map(type => (
+                              <SelectItem key={type} value={type}>{type}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-2">
+                        <Label className="text-xs text-gray-500">税率</Label>
+                        <Select
+                          value={detail.taxRate.toString()}
+                          onValueChange={(value) => handleDetailChange(index, 'taxRate', value)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {taxRates.map(rate => (
+                              <SelectItem key={rate} value={rate.toString()}>{rate}%</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-3">
+                        <Label className="text-xs text-gray-500">应付含税金额</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={detail.payableAmountWithTax}
+                          onChange={(e) => handleDetailChange(index, 'payableAmountWithTax', e.target.value)}
+                          placeholder="输入金额"
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <Label className="text-xs text-gray-500">应付未税金额</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={detail.payableAmountWithoutTax}
+                          onChange={(e) => handleDetailChange(index, 'payableAmountWithoutTax', e.target.value)}
+                          placeholder="自动计算/可修改"
+                          className="bg-white"
+                        />
+                      </div>
+                      <div className="col-span-1">
+                        {formData.details.length > 1 && (
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            onClick={() => handleRemoveDetail(index)}
+                            className="text-red-600 hover:bg-red-50 mt-5"
+                          >
+                            删除
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-12 gap-3">
+                      <div className="col-span-5"></div>
+                      <div className="col-span-3">
+                        <Label className="text-xs text-gray-500">应付税额</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={detail.payableTaxAmount}
+                          readOnly
+                          className="bg-gray-100"
+                          placeholder="自动计算"
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}
