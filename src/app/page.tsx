@@ -1205,13 +1205,14 @@ export default function RailwayPaymentManagement() {
                         currentPaymentRecord.details.forEach(detail => {
                           if (detail.invoiceType === '增值税普票' && detail.taxRate === 0) {
                             // 增值税普票且税率为0，应付含税金额 * 1.09
-                            total += Math.round(detail.payableAmountWithTax * 1.09 * 100) / 100;
+                            total += detail.payableAmountWithTax * 1.09;
                           } else if (detail.invoiceType === '增值税专票' && detail.taxRate === 9) {
                             // 增值税专票且税率为9%，直接取应付含税金额
                             total += detail.payableAmountWithTax;
                           }
                         });
-                        return total.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        // 最后统一四舍五入保留2位小数
+                        return (Math.round(total * 100) / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                       })()}
                     </div>
                   </div>
