@@ -149,6 +149,7 @@ export default function RailwayPaymentManagement() {
     receivableNo: '',
     waybills: [{
       waybillNo: '',
+      settlementQuantity: '',
       receivableAmountWithTax: '',
       receivableAmountWithoutTax: '',
       receivableTaxAmount: '',
@@ -437,6 +438,7 @@ export default function RailwayPaymentManagement() {
         receivableNo: record.receivableData.receivableNo,
         waybills: record.receivableData.waybills.map(w => ({
           waybillNo: w.waybillNo,
+          settlementQuantity: w.settlementQuantity.toString(),
           receivableAmountWithTax: w.receivableAmountWithTax.toString(),
           receivableAmountWithoutTax: w.receivableAmountWithoutTax.toString(),
           receivableTaxAmount: w.receivableTaxAmount.toString(),
@@ -449,6 +451,7 @@ export default function RailwayPaymentManagement() {
         receivableNo: '',
         waybills: [{
           waybillNo: '',
+          settlementQuantity: '',
           receivableAmountWithTax: '',
           receivableAmountWithoutTax: '',
           receivableTaxAmount: '',
@@ -464,6 +467,7 @@ export default function RailwayPaymentManagement() {
       ...receivableFormData,
       waybills: [...receivableFormData.waybills, {
         waybillNo: '',
+        settlementQuantity: '',
         receivableAmountWithTax: '',
         receivableAmountWithoutTax: '',
         receivableTaxAmount: '',
@@ -486,6 +490,8 @@ export default function RailwayPaymentManagement() {
     
     if (field === 'waybillNo') {
       newWaybills[index].waybillNo = value;
+    } else if (field === 'settlementQuantity') {
+      newWaybills[index].settlementQuantity = value;
     } else if (field === 'receivableAmountWithTax') {
       newWaybills[index].receivableAmountWithTax = value;
       // 自动计算应收未税金额和应收税额（如果未手工修改过）
@@ -520,6 +526,15 @@ export default function RailwayPaymentManagement() {
       return;
     }
 
+    // 校验应收单号唯一性（排除当前记录）
+    const receivableNoExists = paymentRecords.some(
+      r => r.receivableData?.receivableNo === receivableFormData.receivableNo && r.id !== currentPaymentRecord.id
+    );
+    if (receivableNoExists) {
+      setReceivableErrorMessage('应收单号已存在，请修改');
+      return;
+    }
+
     // 校验运单号
     const hasEmptyWaybill = receivableFormData.waybills.some(w => !w.waybillNo);
     if (hasEmptyWaybill) {
@@ -530,6 +545,7 @@ export default function RailwayPaymentManagement() {
     const waybills = receivableFormData.waybills.map((w, index) => ({
       id: `${Date.now()}-${index}`,
       waybillNo: w.waybillNo,
+      settlementQuantity: parseFloat(w.settlementQuantity) || 0,
       receivableAmountWithTax: parseFloat(w.receivableAmountWithTax) || 0,
       receivableAmountWithoutTax: parseFloat(w.receivableAmountWithoutTax) || 0,
       receivableTaxAmount: parseFloat(w.receivableTaxAmount) || 0,
@@ -562,6 +578,7 @@ export default function RailwayPaymentManagement() {
       receivableNo: '',
       waybills: [{
         waybillNo: '',
+        settlementQuantity: '',
         receivableAmountWithTax: '',
         receivableAmountWithoutTax: '',
         receivableTaxAmount: '',
@@ -730,6 +747,7 @@ export default function RailwayPaymentManagement() {
                                   <TableHeader>
                                     <TableRow>
                                       <TableHead className="font-medium">运单号</TableHead>
+                                      <TableHead className="font-medium text-center">结算数量</TableHead>
                                       <TableHead className="font-medium text-right">应收含税金额</TableHead>
                                       <TableHead className="font-medium text-right">应收未税金额</TableHead>
                                       <TableHead className="font-medium text-right">应收税额</TableHead>
@@ -739,6 +757,7 @@ export default function RailwayPaymentManagement() {
                                     {record.receivableData.waybills.map((waybill) => (
                                       <TableRow key={waybill.id} className="bg-white">
                                         <TableCell>{waybill.waybillNo}</TableCell>
+                                        <TableCell className="text-center">{waybill.settlementQuantity}</TableCell>
                                         <TableCell className="text-right">
                                           {formatAmount(waybill.receivableAmountWithTax)}
                                         </TableCell>
@@ -753,6 +772,7 @@ export default function RailwayPaymentManagement() {
                                     {/* 合计行 */}
                                     <TableRow className="bg-gray-100 font-semibold">
                                       <TableCell>合计</TableCell>
+                                      <TableCell></TableCell>
                                       <TableCell className="text-right">
                                         {formatAmount(record.receivableData.totalReceivableAmountWithTax)}
                                       </TableCell>
@@ -1061,7 +1081,7 @@ export default function RailwayPaymentManagement() {
         setIsReceivableDialogOpen(open);
         if (!open) setReceivableErrorMessage('');
       }}>
-        <DialogContent className="w-auto min-w-[900px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>应收计算</DialogTitle>
             <DialogDescription>
@@ -1102,12 +1122,22 @@ export default function RailwayPaymentManagement() {
                 {receivableFormData.waybills.map((waybill, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
                     <div className="flex gap-3 items-end">
-                      <div className="flex-1 min-w-[200px]">
+                      <div className="flex-1 min-w-[150px]">
                         <Label className="text-xs text-gray-500">运单号</Label>
                         <Input
                           value={waybill.waybillNo}
                           onChange={(e) => handleWaybillChange(index, 'waybillNo', e.target.value)}
                           placeholder="输入运单号"
+                        />
+                      </div>
+                      <div className="w-28">
+                        <Label className="text-xs text-gray-500">结算数量</Label>
+                        <Input
+                          type="number"
+                          step="1"
+                          value={waybill.settlementQuantity}
+                          onChange={(e) => handleWaybillChange(index, 'settlementQuantity', e.target.value)}
+                          placeholder="数量"
                         />
                       </div>
                       <div className="flex-1 min-w-[140px]">

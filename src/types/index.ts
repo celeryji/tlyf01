@@ -32,6 +32,7 @@ export interface PaymentRecord {
 export interface WaybillDetail {
   id: string;
   waybillNo: string; // 运单号
+  settlementQuantity: number; // 结算数量
   receivableAmountWithTax: number; // 应收含税金额
   receivableAmountWithoutTax: number; // 应收未税金额
   receivableTaxAmount: number; // 应收税额
@@ -59,6 +60,7 @@ export interface ReceivableFormData {
   receivableNo: string;
   waybills: Array<{
     waybillNo: string;
+    settlementQuantity: string;
     receivableAmountWithTax: string;
     receivableAmountWithoutTax: string;
     receivableTaxAmount: string;
