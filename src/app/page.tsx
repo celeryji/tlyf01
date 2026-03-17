@@ -1,35 +1,638 @@
-import type { Metadata } from 'next';
-import Image from 'next/image';
+'use client';
 
-export const metadata: Metadata = {
-  title: '扣子编程 - AI 开发伙伴',
-  description: '扣子编程，你的 AI 开发伙伴已就位',
-};
+import { useState, useEffect } from 'react';
+import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import type { PaymentRecord, PaymentDetail, InvoiceType } from '@/types';
 
-export default function Home() {
+// 模拟初始数据
+const initialData: PaymentRecord[] = [
+  {
+    id: '1',
+    paymentNo: 'TYF0022026031600003',
+    details: [
+      {
+        id: '1-1',
+        invoiceType: '增值税普票',
+        taxRate: 0,
+        payableAmountWithTax: 28885.0,
+        payableAmountWithoutTax: 28885.0,
+        payableTaxAmount: 0.0,
+      },
+      {
+        id: '1-2',
+        invoiceType: '增值税专票',
+        taxRate: 9,
+        payableAmountWithTax: 6437.2,
+        payableAmountWithoutTax: 5905.69,
+        payableTaxAmount: 531.51,
+      },
+      {
+        id: '1-3',
+        invoiceType: '增值税普票',
+        taxRate: 0,
+        payableAmountWithTax: 1629.6,
+        payableAmountWithoutTax: 1629.6,
+        payableTaxAmount: 0.0,
+      },
+      {
+        id: '1-4',
+        invoiceType: '增值税专票',
+        taxRate: 9,
+        payableAmountWithTax: 117469.2,
+        payableAmountWithoutTax: 10770.2,
+        payableTaxAmount: 106699.0,
+      },
+      {
+        id: '1-5',
+        invoiceType: '增值税普票',
+        taxRate: 0,
+        payableAmountWithTax: 32255.8,
+        payableAmountWithoutTax: 32255.8,
+        payableTaxAmount: 0.0,
+      },
+      {
+        id: '1-6',
+        invoiceType: '增值税专票',
+        taxRate: 9,
+        payableAmountWithTax: 132362.2,
+        payableAmountWithoutTax: 121433.6,
+        payableTaxAmount: 10928.6,
+      },
+      {
+        id: '1-7',
+        invoiceType: '印花税',
+        taxRate: 0,
+        payableAmountWithTax: 1.7,
+        payableAmountWithoutTax: 1.7,
+        payableTaxAmount: 0.0,
+      },
+      {
+        id: '1-8',
+        invoiceType: '印花税',
+        taxRate: 0,
+        payableAmountWithTax: 31.8,
+        payableAmountWithoutTax: 31.8,
+        payableTaxAmount: 0.0,
+      },
+      {
+        id: '1-9',
+        invoiceType: '印花税',
+        taxRate: 0,
+        payableAmountWithTax: 31.8,
+        payableAmountWithoutTax: 31.8,
+        payableTaxAmount: 0.0,
+      },
+    ],
+    totalAmountWithTax: 319104.3,
+    totalAmountWithoutTax: 200945.19,
+    totalTaxAmount: 118159.11,
+    createdAt: '2026-03-16 10:30:00',
+    updatedAt: '2026-03-16 10:30:00',
+  },
+];
+
+const invoiceTypes: InvoiceType[] = ['增值税普票', '增值税专票', '印花税'];
+const taxRates = [0, 6, 9, 13];
+
+export default function RailwayPaymentManagement() {
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>(initialData);
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<PaymentRecord | null>(null);
+  const [deletingRecord, setDeletingRecord] = useState<PaymentRecord | null>(null);
+  const [formData, setFormData] = useState<{
+    paymentNo: string;
+    details: Array<{
+      invoiceType: InvoiceType;
+      taxRate: number;
+      payableAmountWithTax: string;
+    }>;
+  }>({
+    paymentNo: '',
+    details: [{ invoiceType: '增值税普票', taxRate: 0, payableAmountWithTax: '' }],
+  });
+
+  const toggleRow = (id: string) => {
+    const newExpandedRows = new Set(expandedRows);
+    if (newExpandedRows.has(id)) {
+      newExpandedRows.delete(id);
+    } else {
+      newExpandedRows.add(id);
+    }
+    setExpandedRows(newExpandedRows);
+  };
+
+  const formatAmount = (amount: number) => {
+    return amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+
+  const calculateTotals = (details: PaymentDetail[]) => {
+    return {
+      totalAmountWithTax: details.reduce((sum, d) => sum + d.payableAmountWithTax, 0),
+      totalAmountWithoutTax: details.reduce((sum, d) => sum + d.payableAmountWithoutTax, 0),
+      totalTaxAmount: details.reduce((sum, d) => sum + d.payableTaxAmount, 0),
+    };
+  };
+
+  const handleAddDetail = () => {
+    setFormData({
+      ...formData,
+      details: [...formData.details, { invoiceType: '增值税普票', taxRate: 0, payableAmountWithTax: '' }],
+    });
+  };
+
+  const handleRemoveDetail = (index: number) => {
+    if (formData.details.length > 1) {
+      setFormData({
+        ...formData,
+        details: formData.details.filter((_, i) => i !== index),
+      });
+    }
+  };
+
+  const handleDetailChange = (index: number, field: string, value: string | number) => {
+    const newDetails = [...formData.details];
+    if (field === 'invoiceType') {
+      newDetails[index] = {
+        ...newDetails[index],
+        invoiceType: value as InvoiceType,
+        taxRate: value === '增值税专票' ? 9 : 0,
+      };
+    } else if (field === 'taxRate') {
+      newDetails[index].taxRate = Number(value);
+    } else if (field === 'payableAmountWithTax') {
+      newDetails[index].payableAmountWithTax = value as string;
+    }
+    setFormData({ ...formData, details: newDetails });
+  };
+
+  const handleAddSubmit = () => {
+    const newDetails: PaymentDetail[] = formData.details.map((d, index) => {
+      const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
+      const amountWithoutTax = d.taxRate > 0 ? amountWithTax / (1 + d.taxRate / 100) : amountWithTax;
+      const taxAmount = amountWithTax - amountWithoutTax;
+      
+      return {
+        id: `${Date.now()}-${index}`,
+        invoiceType: d.invoiceType,
+        taxRate: d.taxRate,
+        payableAmountWithTax: amountWithTax,
+        payableAmountWithoutTax: Math.round(amountWithoutTax * 100) / 100,
+        payableTaxAmount: Math.round(taxAmount * 100) / 100,
+      };
+    });
+
+    const totals = calculateTotals(newDetails);
+    const newRecord: PaymentRecord = {
+      id: Date.now().toString(),
+      paymentNo: formData.paymentNo || `TYF002${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(Math.floor(Math.random() * 10000)).padStart(7, '0')}`,
+      details: newDetails,
+      ...totals,
+      createdAt: new Date().toLocaleString('zh-CN'),
+      updatedAt: new Date().toLocaleString('zh-CN'),
+    };
+
+    setPaymentRecords([...paymentRecords, newRecord]);
+    setIsAddDialogOpen(false);
+    setFormData({
+      paymentNo: '',
+      details: [{ invoiceType: '增值税普票', taxRate: 0, payableAmountWithTax: '' }],
+    });
+  };
+
+  const handleEditClick = (record: PaymentRecord) => {
+    setEditingRecord(record);
+    setFormData({
+      paymentNo: record.paymentNo,
+      details: record.details.map(d => ({
+        invoiceType: d.invoiceType,
+        taxRate: d.taxRate,
+        payableAmountWithTax: d.payableAmountWithTax.toString(),
+      })),
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const handleEditSubmit = () => {
+    if (!editingRecord) return;
+
+    const updatedDetails: PaymentDetail[] = formData.details.map((d, index) => {
+      const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
+      const amountWithoutTax = d.taxRate > 0 ? amountWithTax / (1 + d.taxRate / 100) : amountWithTax;
+      const taxAmount = amountWithTax - amountWithoutTax;
+      
+      return {
+        id: editingRecord.details[index]?.id || `${Date.now()}-${index}`,
+        invoiceType: d.invoiceType,
+        taxRate: d.taxRate,
+        payableAmountWithTax: amountWithTax,
+        payableAmountWithoutTax: Math.round(amountWithoutTax * 100) / 100,
+        payableTaxAmount: Math.round(taxAmount * 100) / 100,
+      };
+    });
+
+    const totals = calculateTotals(updatedDetails);
+    const updatedRecord: PaymentRecord = {
+      ...editingRecord,
+      paymentNo: formData.paymentNo,
+      details: updatedDetails,
+      ...totals,
+      updatedAt: new Date().toLocaleString('zh-CN'),
+    };
+
+    setPaymentRecords(paymentRecords.map(r => r.id === editingRecord.id ? updatedRecord : r));
+    setIsEditDialogOpen(false);
+    setEditingRecord(null);
+    setFormData({
+      paymentNo: '',
+      details: [{ invoiceType: '增值税普票', taxRate: 0, payableAmountWithTax: '' }],
+    });
+  };
+
+  const handleDeleteClick = (record: PaymentRecord) => {
+    setDeletingRecord(record);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (!deletingRecord) return;
+    setPaymentRecords(paymentRecords.filter(r => r.id !== deletingRecord.id));
+    setIsDeleteDialogOpen(false);
+    setDeletingRecord(null);
+  };
+
   return (
-    <div className="flex h-full items-center justify-center bg-background text-foreground transition-colors duration-300 dark:bg-background dark:text-foreground overflow-hidden min-h-screen">
-      {/* 主容器 */}
-      <main className="flex w-full h-full max-w-3xl flex-col items-center justify-center px-16 py-32 sm:items-center">
-        <div className="flex flex-col items-center justify-between gap-4">
-           <Image
-            src="https://lf-coze-web-cdn.coze.cn/obj/eden-cn/lm-lgvj/ljhwZthlaukjlkulzlp/coze-coding/icon/coze-coding.gif"
-            alt="扣子编程 Logo"
-            width={156}
-            height={130}
-          />
-          <div>
-            <div className="flex flex-col items-center gap-2 text-center sm:items-center sm:text-center">
-              <h1 className="max-w-xl text-base font-semibold leading-tight tracking-tight text-foreground dark:text-foreground">
-                应用开发中
-              </h1>
-              <p className="max-w-2xl text-sm leading-8 text-muted-foreground dark:text-muted-foreground">
-                请稍后，页面即将呈现
-              </p>
+    <div className="min-h-screen bg-gray-50">
+      {/* 顶部导航 */}
+      <header className="bg-white border-b border-gray-200 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center space-x-4">
+              <h1 className="text-xl font-bold text-gray-900">铁路应收计算工具</h1>
+              <span className="text-sm text-gray-500">铁路应收数据管理</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <User className="h-5 w-5 text-gray-400" />
+              <span className="text-sm text-gray-700">纪小芹</span>
             </div>
           </div>
         </div>
+      </header>
+
+      {/* 主内容区 */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="bg-white rounded-lg shadow">
+          {/* 页面标题 */}
+          <div className="px-6 py-4 border-b border-gray-200">
+            <div className="flex justify-between items-center">
+              <h2 className="text-2xl font-semibold text-gray-900">铁路应付单管理</h2>
+              <Button onClick={() => setIsAddDialogOpen(true)} className="bg-blue-600 hover:bg-blue-700">
+                <Plus className="h-4 w-4 mr-2" />
+                新增
+              </Button>
+            </div>
+          </div>
+
+          {/* 数据表格 */}
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-gray-50">
+                  <TableHead className="w-12"></TableHead>
+                  <TableHead className="font-semibold">铁路应付单号</TableHead>
+                  <TableHead className="font-semibold text-center">明细行数</TableHead>
+                  <TableHead className="font-semibold text-right">应付含税金额合计</TableHead>
+                  <TableHead className="font-semibold text-right">应付未税金额合计</TableHead>
+                  <TableHead className="font-semibold text-right">应付税额合计</TableHead>
+                  <TableHead className="font-semibold text-center">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paymentRecords.map((record) => (
+                  <>
+                    {/* 主数据行 */}
+                    <TableRow 
+                      key={record.id} 
+                      className="hover:bg-gray-50 cursor-pointer"
+                      onClick={() => toggleRow(record.id)}
+                    >
+                      <TableCell className="w-12">
+                        <button className="p-1 hover:bg-gray-100 rounded">
+                          {expandedRows.has(record.id) ? (
+                            <ChevronUp className="h-4 w-4 text-gray-600" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 text-gray-600" />
+                          )}
+                        </button>
+                      </TableCell>
+                      <TableCell className="font-medium">{record.paymentNo}</TableCell>
+                      <TableCell className="text-center">{record.details.length}</TableCell>
+                      <TableCell className="text-right font-medium">
+                        {formatAmount(record.totalAmountWithTax)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {formatAmount(record.totalAmountWithoutTax)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {formatAmount(record.totalTaxAmount)}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex justify-center space-x-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditClick(record);
+                            }}
+                            className="p-1 hover:bg-blue-50 rounded text-blue-600"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteClick(record);
+                            }}
+                            className="p-1 hover:bg-red-50 rounded text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+
+                    {/* 展开的明细数据 */}
+                    {expandedRows.has(record.id) && (
+                      <TableRow key={`${record.id}-details`}>
+                        <TableCell colSpan={7} className="p-0">
+                          <div className="bg-gray-50 px-12 py-4">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead className="font-medium">发票类型</TableHead>
+                                  <TableHead className="font-medium text-center">税率</TableHead>
+                                  <TableHead className="font-medium text-right">应付含税金额</TableHead>
+                                  <TableHead className="font-medium text-right">应付未税金额</TableHead>
+                                  <TableHead className="font-medium text-right">应付税额</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {record.details.map((detail) => (
+                                  <TableRow key={detail.id} className="bg-white">
+                                    <TableCell>{detail.invoiceType}</TableCell>
+                                    <TableCell className="text-center">{detail.taxRate}%</TableCell>
+                                    <TableCell className="text-right">
+                                      {formatAmount(detail.payableAmountWithTax)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                      {formatAmount(detail.payableAmountWithoutTax)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                      {formatAmount(detail.payableTaxAmount)}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
       </main>
+
+      {/* 新增对话框 */}
+      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>新增应付单</DialogTitle>
+            <DialogDescription>填写应付单信息及明细数据</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">应付单号</Label>
+              <Input
+                className="col-span-3"
+                value={formData.paymentNo}
+                onChange={(e) => setFormData({ ...formData, paymentNo: e.target.value })}
+                placeholder="留空自动生成"
+              />
+            </div>
+            <div className="border-t pt-4">
+              <div className="flex justify-between items-center mb-4">
+                <Label className="text-base font-semibold">明细数据</Label>
+                <Button size="sm" variant="outline" onClick={handleAddDetail}>
+                  <Plus className="h-3 w-3 mr-1" /> 添加明细
+                </Button>
+              </div>
+              <div className="space-y-3">
+                {formData.details.map((detail, index) => (
+                  <div key={index} className="grid grid-cols-12 gap-2 items-end p-3 bg-gray-50 rounded-lg">
+                    <div className="col-span-3">
+                      <Label className="text-xs text-gray-500">发票类型</Label>
+                      <Select
+                        value={detail.invoiceType}
+                        onValueChange={(value) => handleDetailChange(index, 'invoiceType', value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {invoiceTypes.map(type => (
+                            <SelectItem key={type} value={type}>{type}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="col-span-2">
+                      <Label className="text-xs text-gray-500">税率</Label>
+                      <Select
+                        value={detail.taxRate.toString()}
+                        onValueChange={(value) => handleDetailChange(index, 'taxRate', value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {taxRates.map(rate => (
+                            <SelectItem key={rate} value={rate.toString()}>{rate}%</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="col-span-5">
+                      <Label className="text-xs text-gray-500">应付含税金额</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={detail.payableAmountWithTax}
+                        onChange={(e) => handleDetailChange(index, 'payableAmountWithTax', e.target.value)}
+                        placeholder="输入金额"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      {formData.details.length > 1 && (
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          onClick={() => handleRemoveDetail(index)}
+                          className="text-red-600 hover:bg-red-50"
+                        >
+                          删除
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>取消</Button>
+            <Button onClick={handleAddSubmit} className="bg-blue-600 hover:bg-blue-700">保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑对话框 */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>编辑应付单</DialogTitle>
+            <DialogDescription>修改应付单信息及明细数据</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">应付单号</Label>
+              <Input
+                className="col-span-3"
+                value={formData.paymentNo}
+                onChange={(e) => setFormData({ ...formData, paymentNo: e.target.value })}
+              />
+            </div>
+            <div className="border-t pt-4">
+              <div className="flex justify-between items-center mb-4">
+                <Label className="text-base font-semibold">明细数据</Label>
+                <Button size="sm" variant="outline" onClick={handleAddDetail}>
+                  <Plus className="h-3 w-3 mr-1" /> 添加明细
+                </Button>
+              </div>
+              <div className="space-y-3">
+                {formData.details.map((detail, index) => (
+                  <div key={index} className="grid grid-cols-12 gap-2 items-end p-3 bg-gray-50 rounded-lg">
+                    <div className="col-span-3">
+                      <Label className="text-xs text-gray-500">发票类型</Label>
+                      <Select
+                        value={detail.invoiceType}
+                        onValueChange={(value) => handleDetailChange(index, 'invoiceType', value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {invoiceTypes.map(type => (
+                            <SelectItem key={type} value={type}>{type}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="col-span-2">
+                      <Label className="text-xs text-gray-500">税率</Label>
+                      <Select
+                        value={detail.taxRate.toString()}
+                        onValueChange={(value) => handleDetailChange(index, 'taxRate', value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {taxRates.map(rate => (
+                            <SelectItem key={rate} value={rate.toString()}>{rate}%</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="col-span-5">
+                      <Label className="text-xs text-gray-500">应付含税金额</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={detail.payableAmountWithTax}
+                        onChange={(e) => handleDetailChange(index, 'payableAmountWithTax', e.target.value)}
+                        placeholder="输入金额"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      {formData.details.length > 1 && (
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          onClick={() => handleRemoveDetail(index)}
+                          className="text-red-600 hover:bg-red-50"
+                        >
+                          删除
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>取消</Button>
+            <Button onClick={handleEditSubmit} className="bg-blue-600 hover:bg-blue-700">保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除确认对话框 */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+            <DialogDescription>
+              确定要删除应付单 {deletingRecord?.paymentNo} 吗？此操作无法撤销。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>取消</Button>
+            <Button onClick={handleDeleteConfirm} className="bg-red-600 hover:bg-red-700">删除</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
