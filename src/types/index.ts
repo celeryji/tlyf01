@@ -24,10 +24,44 @@ export interface PaymentRecord {
   totalTaxAmount: number; // 应付税额合计
   createdAt: string;
   updatedAt: string;
+  // 应收计算数据
+  receivableData?: ReceivableData;
+}
+
+// 运单明细（子记录）
+export interface WaybillDetail {
+  id: string;
+  waybillNo: string; // 运单号
+  receivableAmountWithTax: number; // 应收含税金额
+  receivableAmountWithoutTax: number; // 应收未税金额
+  receivableTaxAmount: number; // 应收税额
+}
+
+// 应收数据（主记录）
+export interface ReceivableData {
+  receivableNo: string; // 铁路应收单号
+  waybills: WaybillDetail[]; // 运单明细列表
+  totalReceivableAmountWithTax: number; // 应收含税金额合计
+  totalReceivableAmountWithoutTax: number; // 应收未税金额合计
+  totalReceivableTaxAmount: number; // 应收税额合计
+  createdAt: string;
+  updatedAt: string;
 }
 
 // 新增/编辑表单数据
 export interface PaymentFormData {
   paymentNo: string;
   details: Omit<PaymentDetail, 'id'>[];
+}
+
+// 应收计算表单数据
+export interface ReceivableFormData {
+  receivableNo: string;
+  waybills: Array<{
+    waybillNo: string;
+    receivableAmountWithTax: string;
+    receivableAmountWithoutTax: string;
+    receivableTaxAmount: string;
+    isManualEdit?: boolean;
+  }>;
 }
