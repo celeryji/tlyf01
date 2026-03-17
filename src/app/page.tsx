@@ -517,7 +517,7 @@ export default function RailwayPaymentManagement() {
 
       {/* 新增对话框 */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-auto min-w-[600px] max-w-[90vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>新增应付单</DialogTitle>
             <DialogDescription>填写应付单信息及明细数据</DialogDescription>
@@ -542,8 +542,8 @@ export default function RailwayPaymentManagement() {
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
-                    <div className="grid grid-cols-12 gap-3 items-end mb-3">
-                      <div className="col-span-3">
+                    <div className="flex flex-wrap gap-3 items-end">
+                      <div className="flex-1 min-w-[150px]">
                         <Label className="text-xs text-gray-500">发票类型</Label>
                         <Select
                           value={detail.invoiceType}
@@ -559,7 +559,7 @@ export default function RailwayPaymentManagement() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="col-span-2">
+                      <div className="w-24">
                         <Label className="text-xs text-gray-500">税率</Label>
                         <Select
                           value={detail.taxRate.toString()}
@@ -575,7 +575,7 @@ export default function RailwayPaymentManagement() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="col-span-3">
+                      <div className="flex-1 min-w-[140px]">
                         <Label className="text-xs text-gray-500">应付含税金额</Label>
                         <Input
                           type="number"
@@ -585,7 +585,7 @@ export default function RailwayPaymentManagement() {
                           placeholder="输入金额"
                         />
                       </div>
-                      <div className="col-span-3">
+                      <div className="flex-1 min-w-[140px]">
                         <Label className="text-xs text-gray-500">应付未税金额</Label>
                         <Input
                           type="number"
@@ -596,22 +596,7 @@ export default function RailwayPaymentManagement() {
                           className="bg-white"
                         />
                       </div>
-                      <div className="col-span-1">
-                        {formData.details.length > 1 && (
-                          <Button 
-                            size="sm" 
-                            variant="ghost" 
-                            onClick={() => handleRemoveDetail(index)}
-                            className="text-red-600 hover:bg-red-50 mt-5"
-                          >
-                            删除
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-12 gap-3">
-                      <div className="col-span-5"></div>
-                      <div className="col-span-3">
+                      <div className="w-28">
                         <Label className="text-xs text-gray-500">应付税额</Label>
                         <Input
                           type="number"
@@ -622,6 +607,16 @@ export default function RailwayPaymentManagement() {
                           placeholder="自动计算"
                         />
                       </div>
+                      {formData.details.length > 1 && (
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          onClick={() => handleRemoveDetail(index)}
+                          className="text-red-600 hover:bg-red-50 self-end"
+                        >
+                          删除
+                        </Button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -637,7 +632,7 @@ export default function RailwayPaymentManagement() {
 
       {/* 编辑对话框 */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-auto min-w-[600px] max-w-[90vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>编辑应付单</DialogTitle>
             <DialogDescription>修改应付单信息及明细数据</DialogDescription>
@@ -661,8 +656,8 @@ export default function RailwayPaymentManagement() {
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
-                    <div className="grid grid-cols-12 gap-3 items-end mb-3">
-                      <div className="col-span-3">
+                    <div className="flex flex-wrap gap-3 items-end">
+                      <div className="flex-1 min-w-[150px]">
                         <Label className="text-xs text-gray-500">发票类型</Label>
                         <Select
                           value={detail.invoiceType}
@@ -678,7 +673,7 @@ export default function RailwayPaymentManagement() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="col-span-2">
+                      <div className="w-24">
                         <Label className="text-xs text-gray-500">税率</Label>
                         <Select
                           value={detail.taxRate.toString()}
@@ -694,7 +689,7 @@ export default function RailwayPaymentManagement() {
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="col-span-3">
+                      <div className="flex-1 min-w-[140px]">
                         <Label className="text-xs text-gray-500">应付含税金额</Label>
                         <Input
                           type="number"
@@ -704,7 +699,7 @@ export default function RailwayPaymentManagement() {
                           placeholder="输入金额"
                         />
                       </div>
-                      <div className="col-span-3">
+                      <div className="flex-1 min-w-[140px]">
                         <Label className="text-xs text-gray-500">应付未税金额</Label>
                         <Input
                           type="number"
@@ -715,22 +710,7 @@ export default function RailwayPaymentManagement() {
                           className="bg-white"
                         />
                       </div>
-                      <div className="col-span-1">
-                        {formData.details.length > 1 && (
-                          <Button 
-                            size="sm" 
-                            variant="ghost" 
-                            onClick={() => handleRemoveDetail(index)}
-                            className="text-red-600 hover:bg-red-50 mt-5"
-                          >
-                            删除
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-12 gap-3">
-                      <div className="col-span-5"></div>
-                      <div className="col-span-3">
+                      <div className="w-28">
                         <Label className="text-xs text-gray-500">应付税额</Label>
                         <Input
                           type="number"
@@ -741,6 +721,16 @@ export default function RailwayPaymentManagement() {
                           placeholder="自动计算"
                         />
                       </div>
+                      {formData.details.length > 1 && (
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          onClick={() => handleRemoveDetail(index)}
+                          className="text-red-600 hover:bg-red-50 self-end"
+                        >
+                          删除
+                        </Button>
+                      )}
                     </div>
                   </div>
                 ))}
