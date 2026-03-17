@@ -146,14 +146,16 @@ export default function RailwayPaymentManagement() {
   const [isReceivableDialogOpen, setIsReceivableDialogOpen] = useState(false);
   const [currentPaymentRecord, setCurrentPaymentRecord] = useState<PaymentRecord | null>(null);
   const [receivableFormData, setReceivableFormData] = useState<ReceivableFormData>({
-    receivableNo: '',
-    waybills: [{
-      waybillNo: '',
-      settlementQuantity: '',
-      receivableAmountWithTax: '',
-      receivableAmountWithoutTax: '',
-      receivableTaxAmount: '',
-      isManualEdit: false,
+    receivables: [{
+      receivableNo: '',
+      waybills: [{
+        waybillNo: '',
+        settlementQuantity: '',
+        receivableAmountWithTax: '',
+        receivableAmountWithoutTax: '',
+        receivableTaxAmount: '',
+        isManualEdit: false,
+      }],
     }],
   });
   const [formData, setFormData] = useState<{
@@ -432,22 +434,45 @@ export default function RailwayPaymentManagement() {
   // 应收计算相关函数
   const handleReceivableClick = (record: PaymentRecord) => {
     setCurrentPaymentRecord(record);
-    if (record.receivableData) {
+    if (record.receivableRecords && record.receivableRecords.length > 0) {
       // 如果已有应收数据，加载到表单
       setReceivableFormData({
-        receivableNo: record.receivableData.receivableNo,
-        waybills: record.receivableData.waybills.map(w => ({
-          waybillNo: w.waybillNo,
-          settlementQuantity: w.settlementQuantity.toString(),
-          receivableAmountWithTax: w.receivableAmountWithTax.toString(),
-          receivableAmountWithoutTax: w.receivableAmountWithoutTax.toString(),
-          receivableTaxAmount: w.receivableTaxAmount.toString(),
-          isManualEdit: true,
+        receivables: record.receivableRecords.map(r => ({
+          receivableNo: r.receivableNo,
+          waybills: r.waybills.map(w => ({
+            waybillNo: w.waybillNo,
+            settlementQuantity: w.settlementQuantity.toString(),
+            receivableAmountWithTax: w.receivableAmountWithTax.toString(),
+            receivableAmountWithoutTax: w.receivableAmountWithoutTax.toString(),
+            receivableTaxAmount: w.receivableTaxAmount.toString(),
+            isManualEdit: true,
+          })),
         })),
       });
     } else {
       // 清空表单
       setReceivableFormData({
+        receivables: [{
+          receivableNo: '',
+          waybills: [{
+            waybillNo: '',
+            settlementQuantity: '',
+            receivableAmountWithTax: '',
+            receivableAmountWithoutTax: '',
+            receivableTaxAmount: '',
+            isManualEdit: false,
+          }],
+        }],
+      });
+    }
+    setIsReceivableDialogOpen(true);
+  };
+
+  // 添加应收单
+  const handleAddReceivable = () => {
+    setReceivableFormData({
+      ...receivableFormData,
+      receivables: [...receivableFormData.receivables, {
         receivableNo: '',
         waybills: [{
           waybillNo: '',
@@ -457,117 +482,160 @@ export default function RailwayPaymentManagement() {
           receivableTaxAmount: '',
           isManualEdit: false,
         }],
-      });
-    }
-    setIsReceivableDialogOpen(true);
-  };
-
-  const handleAddWaybill = () => {
-    setReceivableFormData({
-      ...receivableFormData,
-      waybills: [...receivableFormData.waybills, {
-        waybillNo: '',
-        settlementQuantity: '',
-        receivableAmountWithTax: '',
-        receivableAmountWithoutTax: '',
-        receivableTaxAmount: '',
-        isManualEdit: false,
       }],
     });
   };
 
-  const handleRemoveWaybill = (index: number) => {
-    if (receivableFormData.waybills.length > 1) {
+  // 删除应收单
+  const handleRemoveReceivable = (receivableIndex: number) => {
+    if (receivableFormData.receivables.length > 1) {
       setReceivableFormData({
         ...receivableFormData,
-        waybills: receivableFormData.waybills.filter((_, i) => i !== index),
+        receivables: receivableFormData.receivables.filter((_, i) => i !== receivableIndex),
       });
     }
   };
 
-  const handleWaybillChange = (index: number, field: string, value: string) => {
-    const newWaybills = [...receivableFormData.waybills];
+  // 添加运单
+  const handleAddWaybill = (receivableIndex: number) => {
+    const newReceivables = [...receivableFormData.receivables];
+    newReceivables[receivableIndex].waybills.push({
+      waybillNo: '',
+      settlementQuantity: '',
+      receivableAmountWithTax: '',
+      receivableAmountWithoutTax: '',
+      receivableTaxAmount: '',
+      isManualEdit: false,
+    });
+    setReceivableFormData({ ...receivableFormData, receivables: newReceivables });
+  };
+
+  // 删除运单
+  const handleRemoveWaybill = (receivableIndex: number, waybillIndex: number) => {
+    const newReceivables = [...receivableFormData.receivables];
+    if (newReceivables[receivableIndex].waybills.length > 1) {
+      newReceivables[receivableIndex].waybills = newReceivables[receivableIndex].waybills.filter(
+        (_, i) => i !== waybillIndex
+      );
+      setReceivableFormData({ ...receivableFormData, receivables: newReceivables });
+    }
+  };
+
+  // 应收单号变化
+  const handleReceivableNoChange = (receivableIndex: number, value: string) => {
+    const newReceivables = [...receivableFormData.receivables];
+    newReceivables[receivableIndex].receivableNo = value;
+    setReceivableFormData({ ...receivableFormData, receivables: newReceivables });
+    setReceivableErrorMessage('');
+  };
+
+  // 运单字段变化
+  const handleWaybillChange = (receivableIndex: number, waybillIndex: number, field: string, value: string) => {
+    const newReceivables = [...receivableFormData.receivables];
+    const waybill = newReceivables[receivableIndex].waybills[waybillIndex];
     
     if (field === 'waybillNo') {
-      newWaybills[index].waybillNo = value;
+      waybill.waybillNo = value;
     } else if (field === 'settlementQuantity') {
-      newWaybills[index].settlementQuantity = value;
+      waybill.settlementQuantity = value;
     } else if (field === 'receivableAmountWithTax') {
-      newWaybills[index].receivableAmountWithTax = value;
-      // 自动计算应收未税金额和应收税额（如果未手工修改过）
+      waybill.receivableAmountWithTax = value;
       const amountWithTax = parseFloat(value) || 0;
-      if (amountWithTax > 0 && !newWaybills[index].isManualEdit) {
+      if (amountWithTax > 0 && !waybill.isManualEdit) {
         const amountWithoutTax = Math.round((amountWithTax / 1.09) * 100) / 100;
         const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
-        newWaybills[index].receivableAmountWithoutTax = amountWithoutTax.toFixed(2);
-        newWaybills[index].receivableTaxAmount = taxAmount.toFixed(2);
+        waybill.receivableAmountWithoutTax = amountWithoutTax.toFixed(2);
+        waybill.receivableTaxAmount = taxAmount.toFixed(2);
       } else if (amountWithTax === 0) {
-        newWaybills[index].receivableAmountWithoutTax = '';
-        newWaybills[index].receivableTaxAmount = '';
+        waybill.receivableAmountWithoutTax = '';
+        waybill.receivableTaxAmount = '';
       }
     } else if (field === 'receivableAmountWithoutTax') {
-      newWaybills[index].receivableAmountWithoutTax = value;
-      newWaybills[index].isManualEdit = true;
-      const amountWithTax = parseFloat(newWaybills[index].receivableAmountWithTax) || 0;
+      waybill.receivableAmountWithoutTax = value;
+      waybill.isManualEdit = true;
+      const amountWithTax = parseFloat(waybill.receivableAmountWithTax) || 0;
       const amountWithoutTax = parseFloat(value) || 0;
       const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
-      newWaybills[index].receivableTaxAmount = taxAmount.toFixed(2);
+      waybill.receivableTaxAmount = taxAmount.toFixed(2);
     }
     
-    setReceivableFormData({ ...receivableFormData, waybills: newWaybills });
+    setReceivableFormData({ ...receivableFormData, receivables: newReceivables });
   };
 
   const handleReceivableSubmit = () => {
     if (!currentPaymentRecord) return;
 
-    // 校验应收单号
-    if (!receivableFormData.receivableNo) {
-      setReceivableErrorMessage('请输入应收单号');
-      return;
+    // 校验所有应收单号
+    for (let i = 0; i < receivableFormData.receivables.length; i++) {
+      if (!receivableFormData.receivables[i].receivableNo) {
+        setReceivableErrorMessage(`第${i + 1}个应收单号不能为空`);
+        return;
+      }
     }
 
     // 校验应收单号唯一性（排除当前记录）
-    const receivableNoExists = paymentRecords.some(
-      r => r.receivableData?.receivableNo === receivableFormData.receivableNo && r.id !== currentPaymentRecord.id
-    );
-    if (receivableNoExists) {
-      setReceivableErrorMessage('应收单号已存在，请修改');
+    for (let i = 0; i < receivableFormData.receivables.length; i++) {
+      const receivableNo = receivableFormData.receivables[i].receivableNo;
+      const exists = paymentRecords.some(
+        r => r.receivableRecords?.some(rr => rr.receivableNo === receivableNo) && r.id !== currentPaymentRecord.id
+      );
+      if (exists) {
+        setReceivableErrorMessage(`应收单号 "${receivableNo}" 已存在，请修改`);
+        return;
+      }
+    }
+
+    // 校验应收单号在表单内不重复
+    const receivableNos = receivableFormData.receivables.map(r => r.receivableNo);
+    const hasDuplicates = receivableNos.length !== new Set(receivableNos).size;
+    if (hasDuplicates) {
+      setReceivableErrorMessage('应收单号不能重复');
       return;
     }
 
-    // 校验运单号
-    const hasEmptyWaybill = receivableFormData.waybills.some(w => !w.waybillNo);
-    if (hasEmptyWaybill) {
-      setReceivableErrorMessage('请填写所有运单号');
-      return;
+    // 校验所有运单号
+    for (let i = 0; i < receivableFormData.receivables.length; i++) {
+      const hasEmptyWaybill = receivableFormData.receivables[i].waybills.some(w => !w.waybillNo);
+      if (hasEmptyWaybill) {
+        setReceivableErrorMessage(`第${i + 1}个应收单的运单号不能为空`);
+        return;
+      }
     }
 
-    const waybills = receivableFormData.waybills.map((w, index) => ({
-      id: `${Date.now()}-${index}`,
-      waybillNo: w.waybillNo,
-      settlementQuantity: parseFloat(w.settlementQuantity) || 0,
-      receivableAmountWithTax: parseFloat(w.receivableAmountWithTax) || 0,
-      receivableAmountWithoutTax: parseFloat(w.receivableAmountWithoutTax) || 0,
-      receivableTaxAmount: parseFloat(w.receivableTaxAmount) || 0,
-    }));
+    // 构建应收单数据
+    const receivableRecords = receivableFormData.receivables.map((receivable, rIndex) => {
+      const waybills = receivable.waybills.map((w, wIndex) => ({
+        id: `${Date.now()}-${rIndex}-${wIndex}`,
+        waybillNo: w.waybillNo,
+        settlementQuantity: parseFloat(w.settlementQuantity) || 0,
+        receivableAmountWithTax: parseFloat(w.receivableAmountWithTax) || 0,
+        receivableAmountWithoutTax: parseFloat(w.receivableAmountWithoutTax) || 0,
+        receivableTaxAmount: parseFloat(w.receivableTaxAmount) || 0,
+      }));
 
-    const totals = {
-      totalReceivableAmountWithTax: waybills.reduce((sum, w) => sum + w.receivableAmountWithTax, 0),
-      totalReceivableAmountWithoutTax: waybills.reduce((sum, w) => sum + w.receivableAmountWithoutTax, 0),
-      totalReceivableTaxAmount: waybills.reduce((sum, w) => sum + w.receivableTaxAmount, 0),
-    };
+      const totals = {
+        totalReceivableAmountWithTax: waybills.reduce((sum, w) => sum + w.receivableAmountWithTax, 0),
+        totalReceivableAmountWithoutTax: waybills.reduce((sum, w) => sum + w.receivableAmountWithoutTax, 0),
+        totalReceivableTaxAmount: waybills.reduce((sum, w) => sum + w.receivableTaxAmount, 0),
+      };
 
-    const receivableData = {
-      receivableNo: receivableFormData.receivableNo,
-      waybills,
-      ...totals,
-      createdAt: currentPaymentRecord.receivableData?.createdAt || new Date().toLocaleString('zh-CN'),
-      updatedAt: new Date().toLocaleString('zh-CN'),
-    };
+      // 查找是否已有该应收单号的记录
+      const existingRecord = currentPaymentRecord.receivableRecords?.find(
+        r => r.receivableNo === receivable.receivableNo
+      );
+
+      return {
+        receivableNo: receivable.receivableNo,
+        waybills,
+        ...totals,
+        createdAt: existingRecord?.createdAt || new Date().toLocaleString('zh-CN'),
+        updatedAt: new Date().toLocaleString('zh-CN'),
+      };
+    });
 
     setPaymentRecords(paymentRecords.map(r => 
       r.id === currentPaymentRecord.id 
-        ? { ...r, receivableData }
+        ? { ...r, receivableRecords }
         : r
     ));
 
@@ -575,14 +643,16 @@ export default function RailwayPaymentManagement() {
     setCurrentPaymentRecord(null);
     setReceivableErrorMessage('');
     setReceivableFormData({
-      receivableNo: '',
-      waybills: [{
-        waybillNo: '',
-        settlementQuantity: '',
-        receivableAmountWithTax: '',
-        receivableAmountWithoutTax: '',
-        receivableTaxAmount: '',
-        isManualEdit: false,
+      receivables: [{
+        receivableNo: '',
+        waybills: [{
+          waybillNo: '',
+          settlementQuantity: '',
+          receivableAmountWithTax: '',
+          receivableAmountWithoutTax: '',
+          receivableTaxAmount: '',
+          isManualEdit: false,
+        }],
       }],
     });
   };
@@ -738,53 +808,57 @@ export default function RailwayPaymentManagement() {
                             </div>
                             
                             {/* 应收数据 */}
-                            {record.receivableData && (
-                              <div className="mt-6">
-                                <h4 className="text-sm font-semibold text-gray-700 mb-2">
-                                  应收数据 - 应收单号：{record.receivableData.receivableNo}
-                                </h4>
-                                <Table>
-                                  <TableHeader>
-                                    <TableRow>
-                                      <TableHead className="font-medium">运单号</TableHead>
-                                      <TableHead className="font-medium text-center">结算数量</TableHead>
-                                      <TableHead className="font-medium text-right">应收含税金额</TableHead>
-                                      <TableHead className="font-medium text-right">应收未税金额</TableHead>
-                                      <TableHead className="font-medium text-right">应收税额</TableHead>
-                                    </TableRow>
-                                  </TableHeader>
-                                  <TableBody>
-                                    {record.receivableData.waybills.map((waybill) => (
-                                      <TableRow key={waybill.id} className="bg-white">
-                                        <TableCell>{waybill.waybillNo}</TableCell>
-                                        <TableCell className="text-center">{waybill.settlementQuantity}</TableCell>
-                                        <TableCell className="text-right">
-                                          {formatAmount(waybill.receivableAmountWithTax)}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                          {formatAmount(waybill.receivableAmountWithoutTax)}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                          {formatAmount(waybill.receivableTaxAmount)}
-                                        </TableCell>
-                                      </TableRow>
-                                    ))}
-                                    {/* 合计行 */}
-                                    <TableRow className="bg-gray-100 font-semibold">
-                                      <TableCell>合计</TableCell>
-                                      <TableCell></TableCell>
-                                      <TableCell className="text-right">
-                                        {formatAmount(record.receivableData.totalReceivableAmountWithTax)}
-                                      </TableCell>
-                                      <TableCell className="text-right">
-                                        {formatAmount(record.receivableData.totalReceivableAmountWithoutTax)}
-                                      </TableCell>
-                                      <TableCell className="text-right">
-                                        {formatAmount(record.receivableData.totalReceivableTaxAmount)}
-                                      </TableCell>
-                                    </TableRow>
-                                  </TableBody>
-                                </Table>
+                            {record.receivableRecords && record.receivableRecords.length > 0 && (
+                              <div className="mt-6 space-y-4">
+                                {record.receivableRecords.map((receivable, rIndex) => (
+                                  <div key={rIndex} className="border border-gray-200 rounded-lg p-4 bg-white">
+                                    <h4 className="text-sm font-semibold text-gray-700 mb-2">
+                                      应收单号：{receivable.receivableNo}
+                                    </h4>
+                                    <Table>
+                                      <TableHeader>
+                                        <TableRow>
+                                          <TableHead className="font-medium">运单号</TableHead>
+                                          <TableHead className="font-medium text-center">结算数量</TableHead>
+                                          <TableHead className="font-medium text-right">应收含税金额</TableHead>
+                                          <TableHead className="font-medium text-right">应收未税金额</TableHead>
+                                          <TableHead className="font-medium text-right">应收税额</TableHead>
+                                        </TableRow>
+                                      </TableHeader>
+                                      <TableBody>
+                                        {receivable.waybills.map((waybill) => (
+                                          <TableRow key={waybill.id} className="bg-white">
+                                            <TableCell>{waybill.waybillNo}</TableCell>
+                                            <TableCell className="text-center">{waybill.settlementQuantity}</TableCell>
+                                            <TableCell className="text-right">
+                                              {formatAmount(waybill.receivableAmountWithTax)}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                              {formatAmount(waybill.receivableAmountWithoutTax)}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                              {formatAmount(waybill.receivableTaxAmount)}
+                                            </TableCell>
+                                          </TableRow>
+                                        ))}
+                                        {/* 合计行 */}
+                                        <TableRow className="bg-gray-100 font-semibold">
+                                          <TableCell>合计</TableCell>
+                                          <TableCell></TableCell>
+                                          <TableCell className="text-right">
+                                            {formatAmount(receivable.totalReceivableAmountWithTax)}
+                                          </TableCell>
+                                          <TableCell className="text-right">
+                                            {formatAmount(receivable.totalReceivableAmountWithoutTax)}
+                                          </TableCell>
+                                          <TableCell className="text-right">
+                                            {formatAmount(receivable.totalReceivableTaxAmount)}
+                                          </TableCell>
+                                        </TableRow>
+                                      </TableBody>
+                                    </Table>
+                                  </div>
+                                ))}
                               </div>
                             )}
                           </div>
@@ -1081,7 +1155,7 @@ export default function RailwayPaymentManagement() {
         setIsReceivableDialogOpen(open);
         if (!open) setReceivableErrorMessage('');
       }}>
-        <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-auto min-w-[900px] max-w-[95vw] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>应收计算</DialogTitle>
             <DialogDescription>
@@ -1089,104 +1163,133 @@ export default function RailwayPaymentManagement() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label className="text-right">铁路应收单号</Label>
-                <Input
-                  className="col-span-3"
-                  value={receivableFormData.receivableNo}
-                  onChange={(e) => {
-                    setReceivableFormData({ ...receivableFormData, receivableNo: e.target.value });
-                    setReceivableErrorMessage('');
-                  }}
-                  placeholder="输入应收单号"
-                />
+            {receivableErrorMessage && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-sm text-red-600">{receivableErrorMessage}</p>
               </div>
-              {receivableErrorMessage && (
-                <div className="grid grid-cols-4 gap-4">
-                  <div></div>
-                  <div className="col-span-3">
-                    <p className="text-sm text-red-600">{receivableErrorMessage}</p>
+            )}
+            
+            {/* 应收单列表 */}
+            <div className="space-y-4">
+              {receivableFormData.receivables.map((receivable, receivableIndex) => (
+                <div key={receivableIndex} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                  {/* 应收单号 */}
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="flex-1 grid grid-cols-4 items-center gap-4">
+                      <Label className="text-right font-semibold">铁路应收单号</Label>
+                      <Input
+                        className="col-span-3"
+                        value={receivable.receivableNo}
+                        onChange={(e) => handleReceivableNoChange(receivableIndex, e.target.value)}
+                        placeholder="输入应收单号"
+                      />
+                    </div>
+                    {receivableFormData.receivables.length > 1 && (
+                      <Button 
+                        size="sm" 
+                        variant="ghost" 
+                        onClick={() => handleRemoveReceivable(receivableIndex)}
+                        className="text-red-600 hover:bg-red-50 flex-shrink-0"
+                      >
+                        删除应收单
+                      </Button>
+                    )}
                   </div>
-                </div>
-              )}
-            </div>
-            <div className="border-t pt-4">
-              <div className="flex justify-between items-center mb-4">
-                <Label className="text-base font-semibold">运单明细</Label>
-                <Button size="sm" variant="outline" onClick={handleAddWaybill}>
-                  <Plus className="h-3 w-3 mr-1" /> 添加运单
-                </Button>
-              </div>
-              <div className="space-y-3">
-                {receivableFormData.waybills.map((waybill, index) => (
-                  <div key={index} className="p-4 bg-gray-50 rounded-lg">
-                    <div className="flex gap-3 items-end">
-                      <div className="flex-1 min-w-[150px]">
-                        <Label className="text-xs text-gray-500">运单号</Label>
-                        <Input
-                          value={waybill.waybillNo}
-                          onChange={(e) => handleWaybillChange(index, 'waybillNo', e.target.value)}
-                          placeholder="输入运单号"
-                        />
-                      </div>
-                      <div className="w-28">
-                        <Label className="text-xs text-gray-500">结算数量</Label>
-                        <Input
-                          type="number"
-                          step="1"
-                          value={waybill.settlementQuantity}
-                          onChange={(e) => handleWaybillChange(index, 'settlementQuantity', e.target.value)}
-                          placeholder="数量"
-                        />
-                      </div>
-                      <div className="flex-1 min-w-[140px]">
-                        <Label className="text-xs text-gray-500">应收含税金额</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={waybill.receivableAmountWithTax}
-                          onChange={(e) => handleWaybillChange(index, 'receivableAmountWithTax', e.target.value)}
-                          placeholder="输入金额"
-                        />
-                      </div>
-                      <div className="flex-1 min-w-[140px]">
-                        <Label className="text-xs text-gray-500">应收未税金额</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={waybill.receivableAmountWithoutTax}
-                          onChange={(e) => handleWaybillChange(index, 'receivableAmountWithoutTax', e.target.value)}
-                          placeholder="自动计算/可修改"
-                          className="bg-white"
-                        />
-                      </div>
-                      <div className="w-28 flex-shrink-0">
-                        <Label className="text-xs text-gray-500">应收税额</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={waybill.receivableTaxAmount}
-                          readOnly
-                          className="bg-gray-100"
-                          placeholder="自动计算"
-                        />
-                      </div>
-                      {receivableFormData.waybills.length > 1 && (
-                        <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          onClick={() => handleRemoveWaybill(index)}
-                          className="text-red-600 hover:bg-red-50 self-end flex-shrink-0"
-                        >
-                          删除
-                        </Button>
-                      )}
+                  
+                  {/* 运单明细 */}
+                  <div className="border-t pt-4">
+                    <div className="flex justify-between items-center mb-3">
+                      <Label className="text-sm font-semibold">运单明细</Label>
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        onClick={() => handleAddWaybill(receivableIndex)}
+                      >
+                        <Plus className="h-3 w-3 mr-1" /> 添加运单
+                      </Button>
+                    </div>
+                    <div className="space-y-2">
+                      {receivable.waybills.map((waybill, waybillIndex) => (
+                        <div key={waybillIndex} className="p-3 bg-white rounded-lg">
+                          <div className="flex gap-3 items-end">
+                            <div className="flex-1 min-w-[150px]">
+                              <Label className="text-xs text-gray-500">运单号</Label>
+                              <Input
+                                value={waybill.waybillNo}
+                                onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'waybillNo', e.target.value)}
+                                placeholder="输入运单号"
+                              />
+                            </div>
+                            <div className="w-28">
+                              <Label className="text-xs text-gray-500">结算数量</Label>
+                              <Input
+                                type="number"
+                                step="1"
+                                value={waybill.settlementQuantity}
+                                onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'settlementQuantity', e.target.value)}
+                                placeholder="数量"
+                              />
+                            </div>
+                            <div className="flex-1 min-w-[140px]">
+                              <Label className="text-xs text-gray-500">应收含税金额</Label>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                value={waybill.receivableAmountWithTax}
+                                onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'receivableAmountWithTax', e.target.value)}
+                                placeholder="输入金额"
+                              />
+                            </div>
+                            <div className="flex-1 min-w-[140px]">
+                              <Label className="text-xs text-gray-500">应收未税金额</Label>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                value={waybill.receivableAmountWithoutTax}
+                                onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'receivableAmountWithoutTax', e.target.value)}
+                                placeholder="自动计算/可修改"
+                                className="bg-white"
+                              />
+                            </div>
+                            <div className="w-28 flex-shrink-0">
+                              <Label className="text-xs text-gray-500">应收税额</Label>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                value={waybill.receivableTaxAmount}
+                                readOnly
+                                className="bg-gray-100"
+                                placeholder="自动计算"
+                              />
+                            </div>
+                            {receivable.waybills.length > 1 && (
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                onClick={() => handleRemoveWaybill(receivableIndex, waybillIndex)}
+                                className="text-red-600 hover:bg-red-50 self-end flex-shrink-0"
+                              >
+                                删除
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
+                </div>
+              ))}
             </div>
+            
+            {/* 添加应收单按钮 */}
+            <Button 
+              size="sm" 
+              variant="outline" 
+              onClick={handleAddReceivable}
+              className="w-full"
+            >
+              <Plus className="h-3 w-3 mr-1" /> 添加应收单
+            </Button>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsReceivableDialogOpen(false)}>取消</Button>
