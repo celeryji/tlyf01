@@ -1201,18 +1201,20 @@ export default function RailwayPaymentManagement() {
                     <div className="text-lg font-bold text-gray-900">
                       {(() => {
                         // 计算应收含税金额总计
-                        let total = 0;
+                        let normalInvoiceSum = 0; // 增值税普票且税率为0的应付含税金额合计
+                        let specialInvoiceSum = 0; // 增值税专票且税率为9%的应付含税金额合计
+                        
                         currentPaymentRecord.details.forEach(detail => {
                           if (detail.invoiceType === '增值税普票' && detail.taxRate === 0) {
-                            // 增值税普票且税率为0，应付含税金额 * 1.09
-                            total += detail.payableAmountWithTax * 1.09;
+                            normalInvoiceSum += detail.payableAmountWithTax;
                           } else if (detail.invoiceType === '增值税专票' && detail.taxRate === 9) {
-                            // 增值税专票且税率为9%，直接取应付含税金额
-                            total += detail.payableAmountWithTax;
+                            specialInvoiceSum += detail.payableAmountWithTax;
                           }
                         });
-                        // 最后统一四舍五入保留2位小数
-                        return (Math.round(total * 100) / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        
+                        // 增值税普票合计 × 1.09（四舍五入保留2位小数）+ 增值税专票合计
+                        const total = Math.round(normalInvoiceSum * 1.09 * 100) / 100 + specialInvoiceSum;
+                        return total.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                       })()}
                     </div>
                   </div>
