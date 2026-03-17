@@ -573,9 +573,11 @@ export default function RailwayPaymentManagement() {
       }
     }
 
-    // 校验应收单号唯一性（排除当前记录）
+    // 校验应收单号唯一性（全局唯一）
     for (let i = 0; i < receivableFormData.receivables.length; i++) {
       const receivableNo = receivableFormData.receivables[i].receivableNo;
+      
+      // 在所有记录中查找该应收单号（排除当前编辑的应付单）
       const exists = paymentRecords.some(
         r => r.receivableRecords?.some(rr => rr.receivableNo === receivableNo) && r.id !== currentPaymentRecord.id
       );
@@ -589,15 +591,26 @@ export default function RailwayPaymentManagement() {
     const receivableNos = receivableFormData.receivables.map(r => r.receivableNo);
     const hasDuplicates = receivableNos.length !== new Set(receivableNos).size;
     if (hasDuplicates) {
-      setReceivableErrorMessage('应收单号不能重复');
+      setReceivableErrorMessage('表单内的应收单号不能重复');
       return;
     }
 
-    // 校验所有运单号
+    // 校验所有运单号并检查唯一性
     for (let i = 0; i < receivableFormData.receivables.length; i++) {
-      const hasEmptyWaybill = receivableFormData.receivables[i].waybills.some(w => !w.waybillNo);
+      const waybills = receivableFormData.receivables[i].waybills;
+      
+      // 校验运单号不能为空
+      const hasEmptyWaybill = waybills.some(w => !w.waybillNo);
       if (hasEmptyWaybill) {
         setReceivableErrorMessage(`第${i + 1}个应收单的运单号不能为空`);
+        return;
+      }
+      
+      // 校验同一应收单下运单号唯一性
+      const waybillNos = waybills.map(w => w.waybillNo);
+      const hasDuplicateWaybills = waybillNos.length !== new Set(waybillNos).size;
+      if (hasDuplicateWaybills) {
+        setReceivableErrorMessage(`第${i + 1}个应收单下的运单号不能重复`);
         return;
       }
     }
