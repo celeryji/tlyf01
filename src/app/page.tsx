@@ -1182,6 +1182,43 @@ export default function RailwayPaymentManagement() {
               </div>
             )}
             
+            {/* 总计区域 */}
+            {currentPaymentRecord && (
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                <h4 className="text-sm font-semibold text-amber-800 mb-3">总计</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-xs text-gray-500">结算数量总计</Label>
+                    <div className="text-lg font-bold text-gray-900">
+                      {receivableFormData.receivables.reduce(
+                        (sum, r) => sum + r.waybills.reduce((s, w) => s + (parseFloat(w.settlementQuantity) || 0), 0),
+                        0
+                      ).toLocaleString('zh-CN')}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-gray-500">应收含税金额总计</Label>
+                    <div className="text-lg font-bold text-gray-900">
+                      {(() => {
+                        // 计算应收含税金额总计
+                        let total = 0;
+                        currentPaymentRecord.details.forEach(detail => {
+                          if (detail.invoiceType === '增值税普票' && detail.taxRate === 0) {
+                            // 增值税普票且税率为0，应付含税金额 * 1.09
+                            total += Math.round(detail.payableAmountWithTax * 1.09 * 100) / 100;
+                          } else if (detail.invoiceType === '增值税专票' && detail.taxRate === 9) {
+                            // 增值税专票且税率为9%，直接取应付含税金额
+                            total += detail.payableAmountWithTax;
+                          }
+                        });
+                        return total.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                      })()}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            
             {/* 应收单列表 */}
             <div className="space-y-4">
               {receivableFormData.receivables.map((receivable, receivableIndex) => (
