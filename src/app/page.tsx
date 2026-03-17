@@ -141,6 +141,7 @@ export default function RailwayPaymentManagement() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<PaymentRecord | null>(null);
   const [deletingRecord, setDeletingRecord] = useState<PaymentRecord | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string>('');
   const [formData, setFormData] = useState<{
     paymentNo: string;
     details: Array<{
@@ -188,6 +189,15 @@ export default function RailwayPaymentManagement() {
       totalAmountWithoutTax: details.reduce((sum, d) => sum + d.payableAmountWithoutTax, 0),
       totalTaxAmount: details.reduce((sum, d) => sum + d.payableTaxAmount, 0),
     };
+  };
+
+  // 校验应付单号唯一性
+  const validatePaymentNo = (paymentNo: string, excludeId?: string): boolean => {
+    if (!paymentNo) return true; // 空值不校验，会自动生成
+    const exists = paymentRecords.some(
+      record => record.paymentNo === paymentNo && record.id !== excludeId
+    );
+    return !exists;
   };
 
   const handleAddDetail = () => {
@@ -278,6 +288,14 @@ export default function RailwayPaymentManagement() {
   };
 
   const handleAddSubmit = () => {
+    // 校验应付单号唯一性
+    const paymentNo = formData.paymentNo || `TYF002${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(Math.floor(Math.random() * 10000)).padStart(7, '0')}`;
+    
+    if (!validatePaymentNo(paymentNo)) {
+      setErrorMessage('应付单号已存在，请修改');
+      return;
+    }
+
     const newDetails: PaymentDetail[] = formData.details.map((d, index) => {
       const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
       const amountWithoutTax = parseFloat(d.payableAmountWithoutTax) || 0;
@@ -296,7 +314,7 @@ export default function RailwayPaymentManagement() {
     const totals = calculateTotals(newDetails);
     const newRecord: PaymentRecord = {
       id: Date.now().toString(),
-      paymentNo: formData.paymentNo || `TYF002${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(Math.floor(Math.random() * 10000)).padStart(7, '0')}`,
+      paymentNo: paymentNo,
       details: newDetails,
       ...totals,
       createdAt: new Date().toLocaleString('zh-CN'),
@@ -305,6 +323,7 @@ export default function RailwayPaymentManagement() {
 
     setPaymentRecords([...paymentRecords, newRecord]);
     setIsAddDialogOpen(false);
+    setErrorMessage('');
     setFormData({
       paymentNo: '',
       details: [{ 
@@ -337,6 +356,12 @@ export default function RailwayPaymentManagement() {
   const handleEditSubmit = () => {
     if (!editingRecord) return;
 
+    // 校验应付单号唯一性（排除当前记录）
+    if (!validatePaymentNo(formData.paymentNo, editingRecord.id)) {
+      setErrorMessage('应付单号已存在，请修改');
+      return;
+    }
+
     const updatedDetails: PaymentDetail[] = formData.details.map((d, index) => {
       const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
       const amountWithoutTax = parseFloat(d.payableAmountWithoutTax) || 0;
@@ -364,6 +389,7 @@ export default function RailwayPaymentManagement() {
     setPaymentRecords(paymentRecords.map(r => r.id === editingRecord.id ? updatedRecord : r));
     setIsEditDialogOpen(false);
     setEditingRecord(null);
+    setErrorMessage('');
     setFormData({
       paymentNo: '',
       details: [{ 
@@ -534,21 +560,37 @@ export default function RailwayPaymentManagement() {
       </main>
 
       {/* 新增对话框 */}
-      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+      <Dialog open={isAddDialogOpen} onOpenChange={(open) => {
+        setIsAddDialogOpen(open);
+        if (!open) setErrorMessage('');
+      }}>
         <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>新增应付单</DialogTitle>
             <DialogDescription>填写应付单信息及明细数据</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">应付单号</Label>
-              <Input
-                className="col-span-3"
-                value={formData.paymentNo}
-                onChange={(e) => setFormData({ ...formData, paymentNo: e.target.value })}
-                placeholder="留空自动生成"
-              />
+            <div className="space-y-2">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label className="text-right">应付单号</Label>
+                <Input
+                  className="col-span-3"
+                  value={formData.paymentNo}
+                  onChange={(e) => {
+                    setFormData({ ...formData, paymentNo: e.target.value });
+                    setErrorMessage('');
+                  }}
+                  placeholder="留空自动生成"
+                />
+              </div>
+              {errorMessage && (
+                <div className="grid grid-cols-4 gap-4">
+                  <div></div>
+                  <div className="col-span-3">
+                    <p className="text-sm text-red-600">{errorMessage}</p>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="border-t pt-4">
               <div className="flex justify-between items-center mb-4">
@@ -649,20 +691,36 @@ export default function RailwayPaymentManagement() {
       </Dialog>
 
       {/* 编辑对话框 */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+      <Dialog open={isEditDialogOpen} onOpenChange={(open) => {
+        setIsEditDialogOpen(open);
+        if (!open) setErrorMessage('');
+      }}>
         <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>编辑应付单</DialogTitle>
             <DialogDescription>修改应付单信息及明细数据</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">应付单号</Label>
-              <Input
-                className="col-span-3"
-                value={formData.paymentNo}
-                onChange={(e) => setFormData({ ...formData, paymentNo: e.target.value })}
-              />
+            <div className="space-y-2">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label className="text-right">应付单号</Label>
+                <Input
+                  className="col-span-3"
+                  value={formData.paymentNo}
+                  onChange={(e) => {
+                    setFormData({ ...formData, paymentNo: e.target.value });
+                    setErrorMessage('');
+                  }}
+                />
+              </div>
+              {errorMessage && (
+                <div className="grid grid-cols-4 gap-4">
+                  <div></div>
+                  <div className="col-span-3">
+                    <p className="text-sm text-red-600">{errorMessage}</p>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="border-t pt-4">
               <div className="flex justify-between items-center mb-4">
