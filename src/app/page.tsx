@@ -122,7 +122,20 @@ const taxRates = [0, 6, 9, 13];
 
 export default function RailwayPaymentManagement() {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>(initialData);
+  const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>(() => {
+    // 从 localStorage 读取数据，如果没有则使用初始数据
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('railwayPaymentRecords');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {
+          return initialData;
+        }
+      }
+    }
+    return initialData;
+  });
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -149,6 +162,11 @@ export default function RailwayPaymentManagement() {
       isManualEdit: false 
     }],
   });
+
+  // 监听数据变化，保存到 localStorage
+  useEffect(() => {
+    localStorage.setItem('railwayPaymentRecords', JSON.stringify(paymentRecords));
+  }, [paymentRecords]);
 
   const toggleRow = (id: string) => {
     const newExpandedRows = new Set(expandedRows);
