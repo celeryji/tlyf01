@@ -1733,18 +1733,24 @@ export default function RailwayPaymentManagement() {
                 </div>
               )}
               {/* 合计行 */}
-              <div className="bg-gray-100 p-3 rounded grid grid-cols-6 gap-4 items-center">
-                <div className="font-semibold text-gray-700">序号</div>
-                <div className="font-semibold text-gray-700">合计</div>
-                <div></div>
-                <div className="text-right font-semibold text-gray-900">
-                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <div className="bg-gray-100 p-3 rounded flex flex-wrap gap-6 items-center justify-end">
+                <div className="text-right">
+                  <span className="text-sm text-gray-600 mr-2">应付含税金额合计：</span>
+                  <span className="font-semibold text-gray-900">
+                    {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
-                <div className="text-right font-semibold text-gray-900">
-                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <div className="text-right">
+                  <span className="text-sm text-gray-600 mr-2">应付未税金额合计：</span>
+                  <span className="font-semibold text-gray-900">
+                    {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
-                <div className="text-right font-semibold text-gray-900">
-                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <div className="text-right">
+                  <span className="text-sm text-gray-600 mr-2">应付税额合计：</span>
+                  <span className="font-semibold text-gray-900">
+                    {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
               </div>
               <div className="space-y-3">
