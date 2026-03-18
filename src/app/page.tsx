@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User, Calculator, Upload, Loader2, Eye, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -122,20 +122,8 @@ const taxRates = [0, 6, 9, 13];
 
 export default function RailwayPaymentManagement() {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>(() => {
-    // 从 localStorage 读取数据，如果没有则使用初始数据
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('railwayPaymentRecords');
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch {
-          return initialData;
-        }
-      }
-    }
-    return initialData;
-  });
+  const [isClient, setIsClient] = useState(false);
+  const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>(initialData);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -325,10 +313,28 @@ export default function RailwayPaymentManagement() {
     setPreviewImage(attachmentData);
   };
 
+  // 初始化：从 localStorage 读取数据
+  useEffect(() => {
+    setIsClient(true);
+    const saved = localStorage.getItem('railwayPaymentRecords');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.length > 0) {
+          setPaymentRecords(parsed);
+        }
+      } catch {
+        // 解析失败，使用初始数据
+      }
+    }
+  }, []);
+
   // 监听数据变化，保存到 localStorage
   useEffect(() => {
-    localStorage.setItem('railwayPaymentRecords', JSON.stringify(paymentRecords));
-  }, [paymentRecords]);
+    if (isClient) {
+      localStorage.setItem('railwayPaymentRecords', JSON.stringify(paymentRecords));
+    }
+  }, [paymentRecords, isClient]);
 
   const toggleRow = (id: string) => {
     const newExpandedRows = new Set(expandedRows);
@@ -1071,10 +1077,9 @@ export default function RailwayPaymentManagement() {
                     return timeB - timeA;
                   })
                   .map((record) => (
-                  <>
+                  <React.Fragment key={record.id}>
                     {/* 主数据行 */}
                     <TableRow 
-                      key={record.id} 
                       className="hover:bg-gray-50 cursor-pointer"
                       onClick={() => toggleRow(record.id)}
                     >
@@ -1260,7 +1265,7 @@ export default function RailwayPaymentManagement() {
                         </TableCell>
                       </TableRow>
                     )}
-                  </>
+                  </React.Fragment>
                 ))}
               </TableBody>
             </Table>
