@@ -514,6 +514,21 @@ export default function RailwayPaymentManagement() {
     return Math.round(normalInvoiceSum * 1.09 * 100) / 100 + specialInvoiceSum;
   }, [currentPaymentRecord]);
 
+  // 计算服务费应收含税金额总计
+  const calculateServiceFeeTotal = useCallback(() => {
+    if (!currentPaymentRecord) return 0;
+    
+    let total = 0;
+    currentPaymentRecord.details.forEach(detail => {
+      // 增值税普票且税率为6% 或 增值税专票且税率为6%
+      if ((detail.invoiceType === '增值税普票' || detail.invoiceType === '增值税专票') && detail.taxRate === 6) {
+        total += detail.payableAmountWithTax;
+      }
+    });
+    
+    return total;
+  }, [currentPaymentRecord]);
+
   // 自动计算并分配应收含税金额
   const autoCalculateReceivableAmounts = useCallback((receivables: typeof receivableFormData.receivables) => {
     const totalAmountWithTax = calculateTotalReceivableAmountWithTax();
@@ -1304,7 +1319,7 @@ export default function RailwayPaymentManagement() {
             {currentPaymentRecord && (
               <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
                 <h4 className="text-sm font-semibold text-amber-800 mb-3">总计</h4>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-3 gap-4">
                   <div>
                     <Label className="text-xs text-gray-500">结算数量总计</Label>
                     <div className="text-lg font-bold text-gray-900">
@@ -1318,6 +1333,12 @@ export default function RailwayPaymentManagement() {
                     <Label className="text-xs text-gray-500">铁路运费应收含税金额总计</Label>
                     <div className="text-lg font-bold text-gray-900">
                       {calculateTotalReceivableAmountWithTax().toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-gray-500">服务费应收含税金额总计</Label>
+                    <div className="text-lg font-bold text-gray-900">
+                      {calculateServiceFeeTotal().toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
                 </div>
