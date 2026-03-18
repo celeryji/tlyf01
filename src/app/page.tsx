@@ -795,7 +795,21 @@ export default function RailwayPaymentManagement() {
           <div className="px-6 py-4 border-b border-gray-200">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-semibold text-gray-900">铁路应付单管理</h2>
-              <Button onClick={() => setIsAddDialogOpen(true)} className="bg-blue-600 hover:bg-blue-700">
+              <Button onClick={() => {
+                setFormData({
+                  paymentNo: '',
+                  details: [{ 
+                    invoiceType: '增值税普票', 
+                    taxRate: 0, 
+                    payableAmountWithTax: '', 
+                    payableAmountWithoutTax: '', 
+                    payableTaxAmount: '',
+                    isManualEdit: false 
+                  }],
+                });
+                setErrorMessage('');
+                setIsAddDialogOpen(true);
+              }} className="bg-blue-600 hover:bg-blue-700">
                 <Plus className="h-4 w-4 mr-2" />
                 新增
               </Button>
