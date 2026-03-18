@@ -20,30 +20,47 @@ export async function POST(request: NextRequest) {
         content: [
           {
             type: 'text' as const,
-            text: `请识别这张发票图片，提取以下信息并以JSON格式返回：
-1. 发票类型（增值税普票、增值税专票或印花税）
-2. 税率（百分比数字，如0、6、9、13）
-3. 含税金额（数字）
-4. 未税金额（数字）
-5. 税额（数字）
+            text: `请仔细识别这张图片中的所有发票，提取每张发票的信息并以JSON格式返回。
+
+注意：图片中可能包含多张发票，请务必识别所有发票，不要遗漏任何一张。
 
 请严格按照以下JSON格式返回，不要包含其他文字说明：
 {
-  "invoiceType": "增值税普票|增值税专票|印花税",
-  "taxRate": 数字,
-  "amountWithTax": 数字,
-  "amountWithoutTax": 数字,
-  "taxAmount": 数字,
+  "invoices": [
+    {
+      "invoiceType": "增值税普票|增值税专票|印花税",
+      "taxRate": 数字,
+      "amountWithTax": 数字,
+      "amountWithoutTax": 数字,
+      "taxAmount": 数字
+    }
+  ],
   "recognitionSuccess": true|false,
-  "errorMessage": "错误信息（如果识别失败）"
+  "errorMessage": "错误信息（如果识别失败）",
+  "totalInvoiceCount": 识别到的发票总数
 }
 
-注意：
-- 如果发票类型显示为"增值税普通发票"，返回"增值税普票"
-- 如果发票类型显示为"增值税专用发票"，返回"增值税专票"
+发票类型判断规则：
+- 如果发票抬头显示"增值税普通发票"，返回"增值税普票"
+- 如果发票抬头显示"增值税专用发票"，返回"增值税专票"
+- 如果是印花税票，返回"印花税"
+
+税率规则：
 - 税率只返回数字，不要百分号
-- 金额保留两位小数
-- 如果无法识别为发票，请设置recognitionSuccess为false并说明原因`,
+- 增值税专票通常是9%或6%
+- 增值税普票通常是0%、3%、6%等
+- 如果无法确定税率，根据发票类型推断
+
+金额规则：
+- 含税金额 = 价税合计
+- 未税金额 = 金额/合计金额（不含税）
+- 税额 = 税额/税金
+- 所有金额保留两位小数
+
+重要提示：
+1. 请仔细检查图片，不要遗漏任何一张发票
+2. 如果图片中没有发票或无法识别，设置recognitionSuccess为false并说明原因
+3. 确保totalInvoiceCount与invoices数组长度一致`,
           },
           {
             type: 'image_url' as const,
@@ -69,6 +86,25 @@ export async function POST(request: NextRequest) {
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         result = JSON.parse(jsonMatch[0]);
+        
+        // 验证识别结果
+        if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
+          // 确保每张发票的数据完整
+          result.invoices = result.invoices.map((invoice: {
+            invoiceType: string;
+            taxRate: number;
+            amountWithTax: number;
+            amountWithoutTax: number;
+            taxAmount: number;
+          }) => ({
+            invoiceType: invoice.invoiceType || '增值税普票',
+            taxRate: invoice.taxRate || 0,
+            amountWithTax: invoice.amountWithTax || 0,
+            amountWithoutTax: invoice.amountWithoutTax || 0,
+            taxAmount: invoice.taxAmount || 0,
+          }));
+          result.totalInvoiceCount = result.invoices.length;
+        }
       } else {
         result = {
           recognitionSuccess: false,

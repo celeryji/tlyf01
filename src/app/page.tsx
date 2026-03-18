@@ -218,20 +218,26 @@ export default function RailwayPaymentManagement() {
 
           const result = await response.json();
 
-          if (result.recognitionSuccess) {
-            // 添加新的明细行
-            const newDetail = {
-              invoiceType: result.invoiceType as InvoiceType,
-              taxRate: result.taxRate,
-              payableAmountWithTax: result.amountWithTax.toString(),
-              payableAmountWithoutTax: result.amountWithoutTax.toString(),
-              payableTaxAmount: result.taxAmount.toString(),
+          if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
+            // 添加所有识别到的发票明细行
+            const newDetails = result.invoices.map((invoice: {
+              invoiceType: string;
+              taxRate: number;
+              amountWithTax: number;
+              amountWithoutTax: number;
+              taxAmount: number;
+            }) => ({
+              invoiceType: invoice.invoiceType as InvoiceType,
+              taxRate: invoice.taxRate,
+              payableAmountWithTax: invoice.amountWithTax.toString(),
+              payableAmountWithoutTax: invoice.amountWithoutTax.toString(),
+              payableTaxAmount: invoice.taxAmount.toString(),
               isManualEdit: false,
-            };
+            }));
             
             setFormData(prev => ({
               ...prev,
-              details: [...prev.details, newDetail],
+              details: [...prev.details, ...newDetails],
             }));
           } else {
             setUploadError(result.errorMessage || '发票识别失败');
