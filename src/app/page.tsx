@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User, Calculator, Upload, Loader2 } from 'lucide-react';
+import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User, Calculator, Upload, Loader2, Eye, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -171,6 +171,11 @@ export default function RailwayPaymentManagement() {
       payableTaxAmount: string;
       isManualEdit?: boolean; // 标记应付未税金额是否手工修改过
     }>;
+    attachments: Array<{
+      id: string;
+      name: string;
+      data: string; // base64数据
+    }>;
   }>({
     paymentNo: '',
     details: [{ 
@@ -181,33 +186,55 @@ export default function RailwayPaymentManagement() {
       payableTaxAmount: '',
       isManualEdit: false 
     }],
+    attachments: [],
   });
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
-  // 处理发票上传识别
+  // 处理发票上传识别（支持多文件）
   const handleInvoiceUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
 
     // 验证文件类型
-    if (!file.type.startsWith('image/')) {
+    const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+    if (imageFiles.length === 0) {
       setUploadError('请上传图片文件');
       return;
+    }
+
+    if (imageFiles.length < files.length) {
+      setUploadError('部分非图片文件已跳过');
     }
 
     setIsUploading(true);
     setUploadError('');
 
     try {
-      // 将图片转为base64
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        const base64Image = e.target?.result as string;
-        
+      // 处理每个图片文件
+      for (const file of imageFiles) {
+        const base64Image = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(e.target?.result as string);
+          reader.onerror = () => reject(new Error('文件读取失败'));
+          reader.readAsDataURL(file);
+        });
+
+        // 添加附件到列表
+        const attachmentId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        setFormData(prev => ({
+          ...prev,
+          attachments: [...prev.attachments, {
+            id: attachmentId,
+            name: file.name,
+            data: base64Image,
+          }],
+        }));
+
+        // 调用识别API
         try {
-          // 调用识别API
           const response = await fetch('/api/recognize-invoice', {
             method: 'POST',
             headers: {
@@ -266,23 +293,16 @@ export default function RailwayPaymentManagement() {
               details: [...prev.details, ...newDetails],
             }));
           } else {
-            setUploadError(result.errorMessage || '发票识别失败');
+            // 识别失败但不影响附件保存
+            console.warn('发票识别失败:', result.errorMessage);
           }
         } catch {
-          setUploadError('发票识别服务异常，请重试');
-        } finally {
-          setIsUploading(false);
+          console.warn('发票识别服务异常');
         }
-      };
-      
-      reader.onerror = () => {
-        setUploadError('文件读取失败');
-        setIsUploading(false);
-      };
-      
-      reader.readAsDataURL(file);
+      }
     } catch {
       setUploadError('文件处理失败');
+    } finally {
       setIsUploading(false);
     }
 
@@ -290,6 +310,19 @@ export default function RailwayPaymentManagement() {
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+  };
+
+  // 删除附件
+  const handleDeleteAttachment = (attachmentId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      attachments: prev.attachments.filter(a => a.id !== attachmentId),
+    }));
+  };
+
+  // 查看附件
+  const handleViewAttachment = (attachmentData: string) => {
+    setPreviewImage(attachmentData);
   };
 
   // 监听数据变化，保存到 localStorage
@@ -453,6 +486,7 @@ export default function RailwayPaymentManagement() {
     setPaymentRecords([...paymentRecords, newRecord]);
     setIsAddDialogOpen(false);
     setErrorMessage('');
+    setUploadError('');
     setFormData({
       paymentNo: '',
       details: [{ 
@@ -463,6 +497,7 @@ export default function RailwayPaymentManagement() {
         payableTaxAmount: '',
         isManualEdit: false 
       }],
+      attachments: [],
     });
   };
 
@@ -478,6 +513,7 @@ export default function RailwayPaymentManagement() {
         payableTaxAmount: d.payableTaxAmount.toString(),
         isManualEdit: true, // 编辑时默认认为是手工修改过的，保持原有值
       })),
+      attachments: [],
     });
     setIsEditDialogOpen(true);
   };
@@ -519,6 +555,7 @@ export default function RailwayPaymentManagement() {
     setIsEditDialogOpen(false);
     setEditingRecord(null);
     setErrorMessage('');
+    setUploadError('');
     setFormData({
       paymentNo: '',
       details: [{ 
@@ -529,6 +566,7 @@ export default function RailwayPaymentManagement() {
         payableTaxAmount: '',
         isManualEdit: false 
       }],
+      attachments: [],
     });
   };
 
@@ -996,8 +1034,10 @@ export default function RailwayPaymentManagement() {
                     payableTaxAmount: '',
                     isManualEdit: false 
                   }],
+                  attachments: [],
                 });
                 setErrorMessage('');
+                setUploadError('');
                 setIsAddDialogOpen(true);
               }} className="bg-blue-600 hover:bg-blue-700">
                 <Plus className="h-4 w-4 mr-2" />
@@ -1260,6 +1300,7 @@ export default function RailwayPaymentManagement() {
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
+                    multiple
                     onChange={handleInvoiceUpload}
                     className="hidden"
                   />
@@ -1284,6 +1325,35 @@ export default function RailwayPaymentManagement() {
               {uploadError && (
                 <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-600">
                   {uploadError}
+                </div>
+              )}
+              {/* 附件列表 */}
+              {formData.attachments.length > 0 && (
+                <div className="mb-2 p-2 bg-gray-50 border border-gray-200 rounded">
+                  <div className="text-xs text-gray-500 mb-2">已上传附件 ({formData.attachments.length})：</div>
+                  <div className="flex flex-wrap gap-2">
+                    {formData.attachments.map((attachment) => (
+                      <div key={attachment.id} className="flex items-center gap-1 px-2 py-1 bg-white border border-gray-200 rounded text-sm">
+                        <span className="max-w-[150px] truncate" title={attachment.name}>{attachment.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleViewAttachment(attachment.data)}
+                          className="p-0.5 hover:bg-blue-50 rounded text-blue-600"
+                          title="查看"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAttachment(attachment.id)}
+                          className="p-0.5 hover:bg-red-50 rounded text-red-600"
+                          title="删除"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
               {/* 合计行 */}
@@ -1434,6 +1504,7 @@ export default function RailwayPaymentManagement() {
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
+                    multiple
                     onChange={handleInvoiceUpload}
                     className="hidden"
                   />
@@ -1458,6 +1529,35 @@ export default function RailwayPaymentManagement() {
               {uploadError && (
                 <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-600">
                   {uploadError}
+                </div>
+              )}
+              {/* 附件列表 */}
+              {formData.attachments.length > 0 && (
+                <div className="mb-2 p-2 bg-gray-50 border border-gray-200 rounded">
+                  <div className="text-xs text-gray-500 mb-2">已上传附件 ({formData.attachments.length})：</div>
+                  <div className="flex flex-wrap gap-2">
+                    {formData.attachments.map((attachment) => (
+                      <div key={attachment.id} className="flex items-center gap-1 px-2 py-1 bg-white border border-gray-200 rounded text-sm">
+                        <span className="max-w-[150px] truncate" title={attachment.name}>{attachment.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleViewAttachment(attachment.data)}
+                          className="p-0.5 hover:bg-blue-50 rounded text-blue-600"
+                          title="查看"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAttachment(attachment.id)}
+                          className="p-0.5 hover:bg-red-50 rounded text-red-600"
+                          title="删除"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
               {/* 合计行 */}
@@ -1561,6 +1661,23 @@ export default function RailwayPaymentManagement() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>取消</Button>
             <Button onClick={handleEditSubmit} className="bg-blue-600 hover:bg-blue-700">保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 图片预览弹窗 */}
+      <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>附件预览</DialogTitle>
+          </DialogHeader>
+          {previewImage && (
+            <div className="flex justify-center">
+              <img src={previewImage} alt="附件预览" className="max-w-full max-h-[70vh] object-contain" />
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPreviewImage(null)}>关闭</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
