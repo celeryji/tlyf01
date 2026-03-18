@@ -609,9 +609,7 @@ export default function RailwayPaymentManagement() {
       newReceivables[receivableIndex].waybills = newReceivables[receivableIndex].waybills.filter(
         (_, i) => i !== waybillIndex
       );
-      // 删除运单后重新计算金额
-      const updatedReceivables = autoCalculateReceivableAmounts(newReceivables);
-      setReceivableFormData({ ...receivableFormData, receivables: updatedReceivables });
+      setReceivableFormData({ ...receivableFormData, receivables: newReceivables });
     }
   };
 
@@ -632,10 +630,6 @@ export default function RailwayPaymentManagement() {
       waybill.waybillNo = value;
     } else if (field === 'settlementQuantity') {
       waybill.settlementQuantity = value;
-      // 结算数量变化时，自动计算所有应收含税金额
-      const updatedReceivables = autoCalculateReceivableAmounts(newReceivables);
-      setReceivableFormData({ ...receivableFormData, receivables: updatedReceivables });
-      return;
     } else if (field === 'receivableAmountWithTax') {
       waybill.receivableAmountWithTax = value;
       const amountWithTax = parseFloat(value) || 0;
@@ -1462,6 +1456,15 @@ export default function RailwayPaymentManagement() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsReceivableDialogOpen(false)}>取消</Button>
+            <Button 
+              onClick={() => {
+                const updatedReceivables = autoCalculateReceivableAmounts(receivableFormData.receivables);
+                setReceivableFormData({ ...receivableFormData, receivables: updatedReceivables });
+              }} 
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              应收计算
+            </Button>
             <Button onClick={handleReceivableSubmit} className="bg-green-600 hover:bg-green-700">保存</Button>
           </DialogFooter>
         </DialogContent>
