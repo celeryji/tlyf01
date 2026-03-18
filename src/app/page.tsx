@@ -538,13 +538,10 @@ export default function RailwayPaymentManagement() {
       return;
     }
 
-    // 过滤掉全空的明细行（发票类型为默认值且税率为默认值且所有金额为空或0）
+    // 过滤掉应付含税金额为0或空的明细行
     const filteredDetails = formData.details.filter((d) => {
-      const hasInvoiceType = d.invoiceType !== '增值税普票';
-      const hasTaxRate = d.taxRate !== 0;
-      const hasAmountWithTax = d.payableAmountWithTax !== '' && parseFloat(d.payableAmountWithTax) !== 0;
-      const hasAmountWithoutTax = d.payableAmountWithoutTax !== '' && parseFloat(d.payableAmountWithoutTax) !== 0;
-      return hasInvoiceType || hasTaxRate || hasAmountWithTax || hasAmountWithoutTax;
+      const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
+      return amountWithTax !== 0;
     });
 
     // 如果过滤后没有明细行，保留一行空明细
@@ -1733,7 +1730,7 @@ export default function RailwayPaymentManagement() {
                 </div>
               )}
               {/* 合计行 */}
-              <div className="bg-gray-100 p-3 rounded flex flex-wrap gap-6 items-center justify-end">
+              <div className="bg-gray-100 p-3 rounded flex flex-wrap gap-6 items-center justify-start">
                 <div className="text-right">
                   <span className="text-sm text-gray-600 mr-2">应付含税金额合计：</span>
                   <span className="font-semibold text-gray-900">
