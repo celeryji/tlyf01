@@ -123,7 +123,7 @@ const taxRates = [0, 6, 9, 13];
 
 export default function RailwayPaymentManagement() {
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const [isClient, setIsClient] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
   const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>(initialData);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -316,7 +316,6 @@ export default function RailwayPaymentManagement() {
 
   // 初始化：从 localStorage 读取数据
   useEffect(() => {
-    setIsClient(true);
     const saved = localStorage.getItem('railwayPaymentRecords');
     if (saved) {
       try {
@@ -328,14 +327,16 @@ export default function RailwayPaymentManagement() {
         // 解析失败，使用初始数据
       }
     }
+    setIsInitialized(true);
   }, []);
 
   // 监听数据变化，保存到 localStorage
   useEffect(() => {
-    if (isClient) {
+    // 只有初始化完成后才保存，避免初始数据覆盖localStorage
+    if (isInitialized) {
       localStorage.setItem('railwayPaymentRecords', JSON.stringify(paymentRecords));
     }
-  }, [paymentRecords, isClient]);
+  }, [paymentRecords, isInitialized]);
 
   const toggleRow = (id: string) => {
     const newExpandedRows = new Set(expandedRows);
