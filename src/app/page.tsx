@@ -538,7 +538,26 @@ export default function RailwayPaymentManagement() {
       return;
     }
 
-    const updatedDetails: PaymentDetail[] = formData.details.map((d, index) => {
+    // 过滤掉全空的明细行（发票类型为默认值且税率为默认值且所有金额为空或0）
+    const filteredDetails = formData.details.filter((d) => {
+      const hasInvoiceType = d.invoiceType !== '增值税普票';
+      const hasTaxRate = d.taxRate !== 0;
+      const hasAmountWithTax = d.payableAmountWithTax !== '' && parseFloat(d.payableAmountWithTax) !== 0;
+      const hasAmountWithoutTax = d.payableAmountWithoutTax !== '' && parseFloat(d.payableAmountWithoutTax) !== 0;
+      return hasInvoiceType || hasTaxRate || hasAmountWithTax || hasAmountWithoutTax;
+    });
+
+    // 如果过滤后没有明细行，保留一行空明细
+    const detailsToProcess = filteredDetails.length > 0 ? filteredDetails : [{
+      invoiceType: '增值税普票' as const,
+      taxRate: 0,
+      payableAmountWithTax: '',
+      payableAmountWithoutTax: '',
+      payableTaxAmount: '',
+      isManualEdit: false
+    }];
+
+    const updatedDetails: PaymentDetail[] = detailsToProcess.map((d, index) => {
       const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
       const amountWithoutTax = parseFloat(d.payableAmountWithoutTax) || 0;
       const taxAmount = parseFloat(d.payableTaxAmount) || 0;
@@ -1502,8 +1521,10 @@ export default function RailwayPaymentManagement() {
                 </div>
               )}
               {/* 合计行 */}
-              <div className="bg-gray-100 p-3 rounded grid grid-cols-5 gap-4 items-center">
+              <div className="bg-gray-100 p-3 rounded grid grid-cols-6 gap-4 items-center">
+                <div className="font-semibold text-gray-700 w-12 text-center">序号</div>
                 <div className="font-semibold text-gray-700">合计</div>
+                <div></div>
                 <div></div>
                 <div className="text-right font-semibold text-gray-900">
                   {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -1519,6 +1540,12 @@ export default function RailwayPaymentManagement() {
                 {formData.details.map((detail, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
                     <div className="flex gap-3 items-end">
+                      <div className="w-12 flex-shrink-0">
+                        <Label className="text-xs text-gray-500">序号</Label>
+                        <div className="h-9 flex items-center justify-center font-semibold text-gray-700">
+                          {index + 1}
+                        </div>
+                      </div>
                       <div className="flex-1 min-w-[150px]">
                         <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 发票类型</Label>
                         <Select
@@ -1706,7 +1733,8 @@ export default function RailwayPaymentManagement() {
                 </div>
               )}
               {/* 合计行 */}
-              <div className="bg-gray-100 p-3 rounded grid grid-cols-5 gap-4 items-center">
+              <div className="bg-gray-100 p-3 rounded grid grid-cols-6 gap-4 items-center">
+                <div className="font-semibold text-gray-700">序号</div>
                 <div className="font-semibold text-gray-700">合计</div>
                 <div></div>
                 <div className="text-right font-semibold text-gray-900">
@@ -1723,6 +1751,9 @@ export default function RailwayPaymentManagement() {
                 {formData.details.map((detail, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
                     <div className="flex gap-3 items-end">
+                      <div className="w-12 flex-shrink-0 flex items-end justify-center">
+                        <span className="text-lg font-semibold text-gray-700">{index + 1}</span>
+                      </div>
                       <div className="flex-1 min-w-[150px]">
                         <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 发票类型</Label>
                         <Select
