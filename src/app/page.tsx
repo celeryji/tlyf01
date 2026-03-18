@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User, Calculator } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User, Calculator, Upload, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -182,6 +182,83 @@ export default function RailwayPaymentManagement() {
       isManualEdit: false 
     }],
   });
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string>('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 处理发票上传识别
+  const handleInvoiceUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // 验证文件类型
+    if (!file.type.startsWith('image/')) {
+      setUploadError('请上传图片文件');
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadError('');
+
+    try {
+      // 将图片转为base64
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const base64Image = e.target?.result as string;
+        
+        try {
+          // 调用识别API
+          const response = await fetch('/api/recognize-invoice', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ imageData: base64Image }),
+          });
+
+          const result = await response.json();
+
+          if (result.recognitionSuccess) {
+            // 添加新的明细行
+            const newDetail = {
+              invoiceType: result.invoiceType as InvoiceType,
+              taxRate: result.taxRate,
+              payableAmountWithTax: result.amountWithTax.toString(),
+              payableAmountWithoutTax: result.amountWithoutTax.toString(),
+              payableTaxAmount: result.taxAmount.toString(),
+              isManualEdit: false,
+            };
+            
+            setFormData(prev => ({
+              ...prev,
+              details: [...prev.details, newDetail],
+            }));
+          } else {
+            setUploadError(result.errorMessage || '发票识别失败');
+          }
+        } catch {
+          setUploadError('发票识别服务异常，请重试');
+        } finally {
+          setIsUploading(false);
+        }
+      };
+      
+      reader.onerror = () => {
+        setUploadError('文件读取失败');
+        setIsUploading(false);
+      };
+      
+      reader.readAsDataURL(file);
+    } catch {
+      setUploadError('文件处理失败');
+      setIsUploading(false);
+    }
+
+    // 清空文件输入
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   // 监听数据变化，保存到 localStorage
   useEffect(() => {
@@ -1110,7 +1187,10 @@ export default function RailwayPaymentManagement() {
       {/* 新增对话框 */}
       <Dialog open={isAddDialogOpen} onOpenChange={(open) => {
         setIsAddDialogOpen(open);
-        if (!open) setErrorMessage('');
+        if (!open) {
+          setErrorMessage('');
+          setUploadError('');
+        }
       }}>
         <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
@@ -1142,11 +1222,38 @@ export default function RailwayPaymentManagement() {
             </div>
             <div className="border-t pt-4">
               <div className="flex justify-between items-center mb-4">
-                <Label className="text-base font-semibold">明细数据</Label>
+                <div className="flex items-center gap-2">
+                  <Label className="text-base font-semibold">明细数据</Label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleInvoiceUpload}
+                    className="hidden"
+                  />
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="text-red-600 border-red-300 hover:bg-red-50"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                  >
+                    {isUploading ? (
+                      <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> 识别中...</>
+                    ) : (
+                      <><Upload className="h-3 w-3 mr-1" /> 上传附件</>
+                    )}
+                  </Button>
+                </div>
                 <Button size="sm" variant="outline" onClick={handleAddDetail}>
                   <Plus className="h-3 w-3 mr-1" /> 添加明细
                 </Button>
               </div>
+              {uploadError && (
+                <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-600">
+                  {uploadError}
+                </div>
+              )}
               {/* 合计行 */}
               <div className="bg-gray-100 p-3 rounded grid grid-cols-5 gap-4 items-center">
                 <div className="font-semibold text-gray-700">合计</div>
@@ -1255,7 +1362,10 @@ export default function RailwayPaymentManagement() {
       {/* 编辑对话框 */}
       <Dialog open={isEditDialogOpen} onOpenChange={(open) => {
         setIsEditDialogOpen(open);
-        if (!open) setErrorMessage('');
+        if (!open) {
+          setErrorMessage('');
+          setUploadError('');
+        }
       }}>
         <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
@@ -1286,11 +1396,38 @@ export default function RailwayPaymentManagement() {
             </div>
             <div className="border-t pt-4">
               <div className="flex justify-between items-center mb-4">
-                <Label className="text-base font-semibold">明细数据</Label>
+                <div className="flex items-center gap-2">
+                  <Label className="text-base font-semibold">明细数据</Label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleInvoiceUpload}
+                    className="hidden"
+                  />
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="text-red-600 border-red-300 hover:bg-red-50"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                  >
+                    {isUploading ? (
+                      <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> 识别中...</>
+                    ) : (
+                      <><Upload className="h-3 w-3 mr-1" /> 上传附件</>
+                    )}
+                  </Button>
+                </div>
                 <Button size="sm" variant="outline" onClick={handleAddDetail}>
                   <Plus className="h-3 w-3 mr-1" /> 添加明细
                 </Button>
               </div>
+              {uploadError && (
+                <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-600">
+                  {uploadError}
+                </div>
+              )}
               {/* 合计行 */}
               <div className="bg-gray-100 p-3 rounded grid grid-cols-5 gap-4 items-center">
                 <div className="font-semibold text-gray-700">合计</div>
