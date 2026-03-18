@@ -882,7 +882,7 @@ export default function RailwayPaymentManagement() {
                               handleReceivableClick(record);
                             }}
                             className="p-1 hover:bg-green-50 rounded text-green-600"
-                            title="应收计算（铁路运费9%）"
+                            title="应收计算"
                           >
                             <Calculator className="h-4 w-4" />
                           </button>
@@ -1303,7 +1303,7 @@ export default function RailwayPaymentManagement() {
       }}>
         <DialogContent className="w-auto min-w-[900px] max-w-[95vw] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>应收计算（铁路运费9%）</DialogTitle>
+            <DialogTitle>应收计算</DialogTitle>
             <DialogDescription>
               应付单号：{currentPaymentRecord?.paymentNo}
             </DialogDescription>
@@ -1330,13 +1330,13 @@ export default function RailwayPaymentManagement() {
                     </div>
                   </div>
                   <div>
-                    <Label className="text-xs text-gray-500">铁路运费应收含税金额总计</Label>
+                    <Label className="text-xs text-gray-500">铁路运费应收含税金额总计（9%）</Label>
                     <div className="text-lg font-bold text-gray-900">
                       {calculateTotalReceivableAmountWithTax().toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
                   <div>
-                    <Label className="text-xs text-gray-500">服务费应收含税金额总计</Label>
+                    <Label className="text-xs text-gray-500">服务费应收含税金额总计（6%）</Label>
                     <div className="text-lg font-bold text-gray-900">
                       {calculateServiceFeeTotal().toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
@@ -1522,7 +1522,7 @@ export default function RailwayPaymentManagement() {
               }} 
               className="bg-blue-600 hover:bg-blue-700"
             >
-              应收计算（铁路运费9%）
+              应收计算
             </Button>
             <Button onClick={handleReceivableSubmit} className="bg-green-600 hover:bg-green-700">保存</Button>
           </DialogFooter>
