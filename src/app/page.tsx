@@ -984,20 +984,6 @@ export default function RailwayPaymentManagement() {
                             {/* 应付明细 */}
                             <div className="mb-4">
                               <h4 className="text-sm font-semibold text-gray-700 mb-2">应付明细</h4>
-                              {/* 合计行 */}
-                              <div className="bg-gray-100 p-3 rounded mb-2 grid grid-cols-5 gap-4">
-                                <div className="font-semibold text-gray-700">合计</div>
-                                <div></div>
-                                <div className="text-right font-semibold text-gray-900">
-                                  {formatAmount(record.totalAmountWithTax)}
-                                </div>
-                                <div className="text-right font-semibold text-gray-900">
-                                  {formatAmount(record.totalAmountWithoutTax)}
-                                </div>
-                                <div className="text-right font-semibold text-gray-900">
-                                  {formatAmount(record.totalTaxAmount)}
-                                </div>
-                              </div>
                               <Table>
                                 <TableHeader>
                                   <TableRow>
@@ -1161,6 +1147,20 @@ export default function RailwayPaymentManagement() {
                   <Plus className="h-3 w-3 mr-1" /> 添加明细
                 </Button>
               </div>
+              {/* 合计行 */}
+              <div className="bg-gray-100 p-3 rounded grid grid-cols-5 gap-4 items-center">
+                <div className="font-semibold text-gray-700">合计</div>
+                <div></div>
+                <div className="text-right font-semibold text-gray-900">
+                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-right font-semibold text-gray-900">
+                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-right font-semibold text-gray-900">
+                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+              </div>
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
@@ -1290,6 +1290,20 @@ export default function RailwayPaymentManagement() {
                 <Button size="sm" variant="outline" onClick={handleAddDetail}>
                   <Plus className="h-3 w-3 mr-1" /> 添加明细
                 </Button>
+              </div>
+              {/* 合计行 */}
+              <div className="bg-gray-100 p-3 rounded grid grid-cols-5 gap-4 items-center">
+                <div className="font-semibold text-gray-700">合计</div>
+                <div></div>
+                <div className="text-right font-semibold text-gray-900">
+                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-right font-semibold text-gray-900">
+                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-right font-semibold text-gray-900">
+                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
               </div>
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
