@@ -946,6 +946,7 @@ export default function RailwayPaymentManagement() {
                                         <TableRow>
                                           <TableHead className="font-medium">运单号</TableHead>
                                           <TableHead className="font-medium text-center">结算数量</TableHead>
+                                          <TableHead className="font-medium text-center">税率</TableHead>
                                           <TableHead className="font-medium text-right">应收含税金额</TableHead>
                                           <TableHead className="font-medium text-right">应收未税金额</TableHead>
                                           <TableHead className="font-medium text-right">应收税额</TableHead>
@@ -956,6 +957,7 @@ export default function RailwayPaymentManagement() {
                                           <TableRow key={waybill.id} className="bg-white">
                                             <TableCell>{waybill.waybillNo}</TableCell>
                                             <TableCell className="text-center">{waybill.settlementQuantity}</TableCell>
+                                            <TableCell className="text-center">9%</TableCell>
                                             <TableCell className="text-right">
                                               {formatAmount(waybill.receivableAmountWithTax)}
                                             </TableCell>
@@ -973,6 +975,7 @@ export default function RailwayPaymentManagement() {
                                           <TableCell className="text-center">
                                             {receivable.waybills.reduce((sum, w) => sum + w.settlementQuantity, 0).toLocaleString('zh-CN')}
                                           </TableCell>
+                                          <TableCell className="text-center">9%</TableCell>
                                           <TableCell className="text-right">
                                             {formatAmount(receivable.totalReceivableAmountWithTax)}
                                           </TableCell>
@@ -1382,6 +1385,14 @@ export default function RailwayPaymentManagement() {
                                 placeholder="数量"
                               />
                             </div>
+                            <div className="w-20">
+                              <Label className="text-xs text-gray-500">税率</Label>
+                              <Input
+                                value="9%"
+                                disabled
+                                className="bg-gray-100 text-center"
+                              />
+                            </div>
                             <div className="flex-1 min-w-[140px]">
                               <Label className="text-xs text-gray-500">应收含税金额</Label>
                               <Input
@@ -1440,6 +1451,10 @@ export default function RailwayPaymentManagement() {
                             <div className="font-semibold text-gray-900">
                               {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.settlementQuantity) || 0), 0).toLocaleString('zh-CN')}
                             </div>
+                          </div>
+                          <div className="w-20">
+                            <Label className="text-xs text-gray-500">税率</Label>
+                            <div className="font-semibold text-gray-900 text-center">9%</div>
                           </div>
                           <div className="flex-1 min-w-[140px]">
                             <Label className="text-xs text-gray-500">应收含税金额合计</Label>
