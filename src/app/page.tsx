@@ -469,7 +469,23 @@ export default function RailwayPaymentManagement() {
       return;
     }
 
-    const newDetails: PaymentDetail[] = formData.details.map((d, index) => {
+    // 过滤掉应付含税金额为0或空的明细行
+    const filteredDetails = formData.details.filter((d) => {
+      const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
+      return amountWithTax !== 0;
+    });
+
+    // 如果过滤后没有明细行，保留一行空明细
+    const detailsToProcess = filteredDetails.length > 0 ? filteredDetails : [{
+      invoiceType: '增值税普票' as const,
+      taxRate: 0,
+      payableAmountWithTax: '',
+      payableAmountWithoutTax: '',
+      payableTaxAmount: '',
+      isManualEdit: false
+    }];
+
+    const newDetails: PaymentDetail[] = detailsToProcess.map((d, index) => {
       const amountWithTax = parseFloat(d.payableAmountWithTax) || 0;
       const amountWithoutTax = parseFloat(d.payableAmountWithoutTax) || 0;
       const taxAmount = parseFloat(d.payableTaxAmount) || 0;
