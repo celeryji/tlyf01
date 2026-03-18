@@ -18,9 +18,14 @@ export interface PaymentDetail {
 export interface ReceivableRecord {
   receivableNo: string; // 铁路应收单号
   waybills: WaybillDetail[]; // 运单明细列表
+  // 铁路运费（税率9%）
   totalReceivableAmountWithTax: number; // 应收含税金额合计
   totalReceivableAmountWithoutTax: number; // 应收未税金额合计
   totalReceivableTaxAmount: number; // 应收税额合计
+  // 服务费（税率6%）
+  totalServiceFeeAmountWithTax: number; // 服务费应收含税金额合计
+  totalServiceFeeAmountWithoutTax: number; // 服务费应收未税金额合计
+  totalServiceFeeTaxAmount: number; // 服务费应收税额合计
   createdAt: string;
   updatedAt: string;
 }
@@ -44,9 +49,14 @@ export interface WaybillDetail {
   id: string;
   waybillNo: string; // 运单号
   settlementQuantity: number; // 结算数量
+  // 铁路运费（税率9%）
   receivableAmountWithTax: number; // 应收含税金额
   receivableAmountWithoutTax: number; // 应收未税金额
   receivableTaxAmount: number; // 应收税额
+  // 服务费（税率6%）
+  serviceFeeAmountWithTax: number; // 服务费应收含税金额
+  serviceFeeAmountWithoutTax: number; // 服务费应收未税金额
+  serviceFeeTaxAmount: number; // 服务费应收税额
 }
 
 // 新增/编辑表单数据
@@ -62,9 +72,14 @@ export interface ReceivableFormData {
     waybills: Array<{
       waybillNo: string;
       settlementQuantity: string;
+      // 铁路运费（税率9%）
       receivableAmountWithTax: string;
       receivableAmountWithoutTax: string;
       receivableTaxAmount: string;
+      // 服务费（税率6%）
+      serviceFeeAmountWithTax: string;
+      serviceFeeAmountWithoutTax: string;
+      serviceFeeTaxAmount: string;
       isManualEdit?: boolean;
     }>;
   }>;

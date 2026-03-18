@@ -154,6 +154,9 @@ export default function RailwayPaymentManagement() {
         receivableAmountWithTax: '',
         receivableAmountWithoutTax: '',
         receivableTaxAmount: '',
+        serviceFeeAmountWithTax: '',
+        serviceFeeAmountWithoutTax: '',
+        serviceFeeTaxAmount: '',
         isManualEdit: false,
       }],
     }],
@@ -195,7 +198,8 @@ export default function RailwayPaymentManagement() {
     setExpandedRows(newExpandedRows);
   };
 
-  const formatAmount = (amount: number) => {
+  const formatAmount = (amount: number | undefined) => {
+    if (amount === undefined || amount === null) return '-';
     return amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
@@ -445,6 +449,9 @@ export default function RailwayPaymentManagement() {
             receivableAmountWithTax: w.receivableAmountWithTax.toString(),
             receivableAmountWithoutTax: w.receivableAmountWithoutTax.toString(),
             receivableTaxAmount: w.receivableTaxAmount.toString(),
+            serviceFeeAmountWithTax: w.serviceFeeAmountWithTax?.toString() || '',
+            serviceFeeAmountWithoutTax: w.serviceFeeAmountWithoutTax?.toString() || '',
+            serviceFeeTaxAmount: w.serviceFeeTaxAmount?.toString() || '',
             isManualEdit: true,
           })),
         })),
@@ -460,6 +467,9 @@ export default function RailwayPaymentManagement() {
             receivableAmountWithTax: '',
             receivableAmountWithoutTax: '',
             receivableTaxAmount: '',
+            serviceFeeAmountWithTax: '',
+            serviceFeeAmountWithoutTax: '',
+            serviceFeeTaxAmount: '',
             isManualEdit: false,
           }],
         }],
@@ -480,6 +490,9 @@ export default function RailwayPaymentManagement() {
           receivableAmountWithTax: '',
           receivableAmountWithoutTax: '',
           receivableTaxAmount: '',
+          serviceFeeAmountWithTax: '',
+          serviceFeeAmountWithoutTax: '',
+          serviceFeeTaxAmount: '',
           isManualEdit: false,
         }],
       }],
@@ -531,8 +544,8 @@ export default function RailwayPaymentManagement() {
 
   // 自动计算并分配应收含税金额
   const autoCalculateReceivableAmounts = useCallback((receivables: typeof receivableFormData.receivables) => {
-    const totalAmountWithTax = calculateTotalReceivableAmountWithTax();
-    if (totalAmountWithTax === 0) return receivables;
+    const totalRailwayAmount = calculateTotalReceivableAmountWithTax();
+    const totalServiceFeeAmount = calculateServiceFeeTotal();
     
     // 计算所有应收单的结算数量合计
     const allSettlementQuantities = receivables.map(r => 
@@ -542,63 +555,104 @@ export default function RailwayPaymentManagement() {
     
     if (totalSettlementQuantity === 0) return receivables;
     
-    // 计算每个应收单的应收含税金额合计（最后一个倒减）
-    const receivableAmounts: number[] = [];
-    let allocatedAmount = 0;
+    // 计算每个应收单的铁路运费应收含税金额合计（最后一个倒减）
+    const railwayAmounts: number[] = [];
+    let allocatedRailwayAmount = 0;
     
     receivables.forEach((receivable, index) => {
       const receivableSettlementQty = allSettlementQuantities[index];
       
       if (index === receivables.length - 1) {
         // 最后一个应收单：倒减
-        receivableAmounts.push(Math.round((totalAmountWithTax - allocatedAmount) * 100) / 100);
+        railwayAmounts.push(Math.round((totalRailwayAmount - allocatedRailwayAmount) * 100) / 100);
       } else {
         // 按比例分配
-        const amount = Math.round((receivableSettlementQty / totalSettlementQuantity) * totalAmountWithTax * 100) / 100;
-        receivableAmounts.push(amount);
-        allocatedAmount += amount;
+        const amount = Math.round((receivableSettlementQty / totalSettlementQuantity) * totalRailwayAmount * 100) / 100;
+        railwayAmounts.push(amount);
+        allocatedRailwayAmount += amount;
+      }
+    });
+    
+    // 计算每个应收单的服务费应收含税金额合计（最后一个倒减）
+    const serviceFeeAmounts: number[] = [];
+    let allocatedServiceFeeAmount = 0;
+    
+    receivables.forEach((receivable, index) => {
+      const receivableSettlementQty = allSettlementQuantities[index];
+      
+      if (index === receivables.length - 1) {
+        // 最后一个应收单：倒减
+        serviceFeeAmounts.push(Math.round((totalServiceFeeAmount - allocatedServiceFeeAmount) * 100) / 100);
+      } else {
+        // 按比例分配
+        const amount = Math.round((receivableSettlementQty / totalSettlementQuantity) * totalServiceFeeAmount * 100) / 100;
+        serviceFeeAmounts.push(amount);
+        allocatedServiceFeeAmount += amount;
       }
     });
     
     // 计算每个运单的应收含税金额和应收未税金额（最后一个倒减）
     return receivables.map((receivable, receivableIndex) => {
-      const receivableAmountWithTax = receivableAmounts[receivableIndex];
-      // 应收单的应收未税金额合计 = 应收含税金额合计 / 1.09
-      const receivableAmountWithoutTax = Math.round((receivableAmountWithTax / 1.09) * 100) / 100;
+      const railwayAmountWithTax = railwayAmounts[receivableIndex];
+      // 铁路运费应收单的应收未税金额合计 = 应收含税金额合计 / 1.09
+      const railwayAmountWithoutTax = Math.round((railwayAmountWithTax / 1.09) * 100) / 100;
+      
+      const serviceFeeAmountWithTax = serviceFeeAmounts[receivableIndex];
+      // 服务费应收单的应收未税金额合计 = 应收含税金额合计 / 1.06
+      const serviceFeeAmountWithoutTax = Math.round((serviceFeeAmountWithTax / 1.06) * 100) / 100;
+      
       const waybillSettlementQtySum = allSettlementQuantities[receivableIndex];
       
       if (waybillSettlementQtySum === 0) return receivable;
       
-      let waybillAllocatedAmountWithTax = 0;
-      let waybillAllocatedAmountWithoutTax = 0;
+      let waybillAllocatedRailwayWithTax = 0;
+      let waybillAllocatedRailwayWithoutTax = 0;
+      let waybillAllocatedServiceFeeWithTax = 0;
+      let waybillAllocatedServiceFeeWithoutTax = 0;
       
       const updatedWaybills = receivable.waybills.map((waybill, waybillIndex) => {
         const settlementQty = parseFloat(waybill.settlementQuantity) || 0;
         
-        let amountWithTax: number;
-        let amountWithoutTax: number;
+        let railwayWithTax: number;
+        let railwayWithoutTax: number;
+        let serviceFeeWithTax: number;
+        let serviceFeeWithoutTax: number;
         
         if (waybillIndex === receivable.waybills.length - 1) {
           // 最后一个运单：倒减
-          amountWithTax = Math.round((receivableAmountWithTax - waybillAllocatedAmountWithTax) * 100) / 100;
-          amountWithoutTax = Math.round((receivableAmountWithoutTax - waybillAllocatedAmountWithoutTax) * 100) / 100;
+          railwayWithTax = Math.round((railwayAmountWithTax - waybillAllocatedRailwayWithTax) * 100) / 100;
+          railwayWithoutTax = Math.round((railwayAmountWithoutTax - waybillAllocatedRailwayWithoutTax) * 100) / 100;
+          serviceFeeWithTax = Math.round((serviceFeeAmountWithTax - waybillAllocatedServiceFeeWithTax) * 100) / 100;
+          serviceFeeWithoutTax = Math.round((serviceFeeAmountWithoutTax - waybillAllocatedServiceFeeWithoutTax) * 100) / 100;
         } else {
-          // 按比例分配应收含税金额
-          amountWithTax = Math.round((settlementQty / waybillSettlementQtySum) * receivableAmountWithTax * 100) / 100;
-          waybillAllocatedAmountWithTax += amountWithTax;
-          // 应收未税金额 = 应收含税金额 / 1.09
-          amountWithoutTax = Math.round((amountWithTax / 1.09) * 100) / 100;
-          waybillAllocatedAmountWithoutTax += amountWithoutTax;
+          // 按比例分配铁路运费应收含税金额
+          railwayWithTax = Math.round((settlementQty / waybillSettlementQtySum) * railwayAmountWithTax * 100) / 100;
+          waybillAllocatedRailwayWithTax += railwayWithTax;
+          // 铁路运费应收未税金额 = 应收含税金额 / 1.09
+          railwayWithoutTax = Math.round((railwayWithTax / 1.09) * 100) / 100;
+          waybillAllocatedRailwayWithoutTax += railwayWithoutTax;
+          
+          // 按比例分配服务费应收含税金额
+          serviceFeeWithTax = Math.round((settlementQty / waybillSettlementQtySum) * serviceFeeAmountWithTax * 100) / 100;
+          waybillAllocatedServiceFeeWithTax += serviceFeeWithTax;
+          // 服务费应收未税金额 = 应收含税金额 / 1.06
+          serviceFeeWithoutTax = Math.round((serviceFeeWithTax / 1.06) * 100) / 100;
+          waybillAllocatedServiceFeeWithoutTax += serviceFeeWithoutTax;
         }
         
-        // 应收税额 = 应收含税金额 - 应收未税金额
-        const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
+        // 铁路运费应收税额 = 应收含税金额 - 应收未税金额
+        const railwayTaxAmount = Math.round((railwayWithTax - railwayWithoutTax) * 100) / 100;
+        // 服务费应收税额 = 应收含税金额 - 应收未税金额
+        const serviceFeeTaxAmount = Math.round((serviceFeeWithTax - serviceFeeWithoutTax) * 100) / 100;
         
         return {
           ...waybill,
-          receivableAmountWithTax: amountWithTax.toFixed(2),
-          receivableAmountWithoutTax: amountWithoutTax.toFixed(2),
-          receivableTaxAmount: taxAmount.toFixed(2),
+          receivableAmountWithTax: railwayWithTax.toFixed(2),
+          receivableAmountWithoutTax: railwayWithoutTax.toFixed(2),
+          receivableTaxAmount: railwayTaxAmount.toFixed(2),
+          serviceFeeAmountWithTax: serviceFeeWithTax.toFixed(2),
+          serviceFeeAmountWithoutTax: serviceFeeWithoutTax.toFixed(2),
+          serviceFeeTaxAmount: serviceFeeTaxAmount.toFixed(2),
           isManualEdit: false,
         };
       });
@@ -608,7 +662,7 @@ export default function RailwayPaymentManagement() {
         waybills: updatedWaybills,
       };
     });
-  }, [calculateTotalReceivableAmountWithTax]);
+  }, [calculateTotalReceivableAmountWithTax, calculateServiceFeeTotal]);
 
   // 添加运单
   const handleAddWaybill = (receivableIndex: number) => {
@@ -619,6 +673,9 @@ export default function RailwayPaymentManagement() {
       receivableAmountWithTax: '',
       receivableAmountWithoutTax: '',
       receivableTaxAmount: '',
+      serviceFeeAmountWithTax: '',
+      serviceFeeAmountWithoutTax: '',
+      serviceFeeTaxAmount: '',
       isManualEdit: false,
     });
     setReceivableFormData({ ...receivableFormData, receivables: newReceivables });
@@ -738,12 +795,18 @@ export default function RailwayPaymentManagement() {
         receivableAmountWithTax: parseFloat(w.receivableAmountWithTax) || 0,
         receivableAmountWithoutTax: parseFloat(w.receivableAmountWithoutTax) || 0,
         receivableTaxAmount: parseFloat(w.receivableTaxAmount) || 0,
+        serviceFeeAmountWithTax: parseFloat(w.serviceFeeAmountWithTax) || 0,
+        serviceFeeAmountWithoutTax: parseFloat(w.serviceFeeAmountWithoutTax) || 0,
+        serviceFeeTaxAmount: parseFloat(w.serviceFeeTaxAmount) || 0,
       }));
 
       const totals = {
         totalReceivableAmountWithTax: waybills.reduce((sum, w) => sum + w.receivableAmountWithTax, 0),
         totalReceivableAmountWithoutTax: waybills.reduce((sum, w) => sum + w.receivableAmountWithoutTax, 0),
         totalReceivableTaxAmount: waybills.reduce((sum, w) => sum + w.receivableTaxAmount, 0),
+        totalServiceFeeAmountWithTax: waybills.reduce((sum, w) => sum + w.serviceFeeAmountWithTax, 0),
+        totalServiceFeeAmountWithoutTax: waybills.reduce((sum, w) => sum + w.serviceFeeAmountWithoutTax, 0),
+        totalServiceFeeTaxAmount: waybills.reduce((sum, w) => sum + w.serviceFeeTaxAmount, 0),
       };
 
       // 查找是否已有该应收单号的记录
@@ -778,6 +841,9 @@ export default function RailwayPaymentManagement() {
           receivableAmountWithTax: '',
           receivableAmountWithoutTax: '',
           receivableTaxAmount: '',
+          serviceFeeAmountWithTax: '',
+          serviceFeeAmountWithoutTax: '',
+          serviceFeeTaxAmount: '',
           isManualEdit: false,
         }],
       }],
@@ -959,12 +1025,18 @@ export default function RailwayPaymentManagement() {
                                     <Table>
                                       <TableHeader>
                                         <TableRow>
-                                          <TableHead className="font-medium">运单号</TableHead>
-                                          <TableHead className="font-medium text-center">结算数量</TableHead>
-                                          <TableHead className="font-medium text-center">税率</TableHead>
-                                          <TableHead className="font-medium text-right">应收含税金额</TableHead>
-                                          <TableHead className="font-medium text-right">应收未税金额</TableHead>
-                                          <TableHead className="font-medium text-right">应收税额</TableHead>
+                                          <TableHead className="font-medium" rowSpan={2}>运单号</TableHead>
+                                          <TableHead className="font-medium text-center" rowSpan={2}>结算数量</TableHead>
+                                          <TableHead className="font-medium text-center bg-blue-50" colSpan={3}>铁路运费（9%）</TableHead>
+                                          <TableHead className="font-medium text-center bg-green-50" colSpan={3}>服务费（6%）</TableHead>
+                                        </TableRow>
+                                        <TableRow>
+                                          <TableHead className="font-medium text-right bg-blue-50">应收含税金额</TableHead>
+                                          <TableHead className="font-medium text-right bg-blue-50">应收未税金额</TableHead>
+                                          <TableHead className="font-medium text-right bg-blue-50">应收税额</TableHead>
+                                          <TableHead className="font-medium text-right bg-green-50">应收含税金额</TableHead>
+                                          <TableHead className="font-medium text-right bg-green-50">应收未税金额</TableHead>
+                                          <TableHead className="font-medium text-right bg-green-50">应收税额</TableHead>
                                         </TableRow>
                                       </TableHeader>
                                       <TableBody>
@@ -972,15 +1044,23 @@ export default function RailwayPaymentManagement() {
                                           <TableRow key={waybill.id} className="bg-white">
                                             <TableCell>{waybill.waybillNo}</TableCell>
                                             <TableCell className="text-center">{waybill.settlementQuantity}</TableCell>
-                                            <TableCell className="text-center">9%</TableCell>
-                                            <TableCell className="text-right">
+                                            <TableCell className="text-right bg-blue-50">
                                               {formatAmount(waybill.receivableAmountWithTax)}
                                             </TableCell>
-                                            <TableCell className="text-right">
+                                            <TableCell className="text-right bg-blue-50">
                                               {formatAmount(waybill.receivableAmountWithoutTax)}
                                             </TableCell>
-                                            <TableCell className="text-right">
+                                            <TableCell className="text-right bg-blue-50">
                                               {formatAmount(waybill.receivableTaxAmount)}
+                                            </TableCell>
+                                            <TableCell className="text-right bg-green-50">
+                                              {formatAmount(waybill.serviceFeeAmountWithTax)}
+                                            </TableCell>
+                                            <TableCell className="text-right bg-green-50">
+                                              {formatAmount(waybill.serviceFeeAmountWithoutTax)}
+                                            </TableCell>
+                                            <TableCell className="text-right bg-green-50">
+                                              {formatAmount(waybill.serviceFeeTaxAmount)}
                                             </TableCell>
                                           </TableRow>
                                         ))}
@@ -990,15 +1070,23 @@ export default function RailwayPaymentManagement() {
                                           <TableCell className="text-center">
                                             {receivable.waybills.reduce((sum, w) => sum + w.settlementQuantity, 0).toLocaleString('zh-CN')}
                                           </TableCell>
-                                          <TableCell className="text-center">9%</TableCell>
-                                          <TableCell className="text-right">
+                                          <TableCell className="text-right bg-blue-50">
                                             {formatAmount(receivable.totalReceivableAmountWithTax)}
                                           </TableCell>
-                                          <TableCell className="text-right">
+                                          <TableCell className="text-right bg-blue-50">
                                             {formatAmount(receivable.totalReceivableAmountWithoutTax)}
                                           </TableCell>
-                                          <TableCell className="text-right">
+                                          <TableCell className="text-right bg-blue-50">
                                             {formatAmount(receivable.totalReceivableTaxAmount)}
+                                          </TableCell>
+                                          <TableCell className="text-right bg-green-50">
+                                            {formatAmount(receivable.totalServiceFeeAmountWithTax)}
+                                          </TableCell>
+                                          <TableCell className="text-right bg-green-50">
+                                            {formatAmount(receivable.totalServiceFeeAmountWithoutTax)}
+                                          </TableCell>
+                                          <TableCell className="text-right bg-green-50">
+                                            {formatAmount(receivable.totalServiceFeeTaxAmount)}
                                           </TableCell>
                                         </TableRow>
                                       </TableBody>
@@ -1387,112 +1475,198 @@ export default function RailwayPaymentManagement() {
                     <div className="space-y-2">
                       {receivable.waybills.map((waybill, waybillIndex) => (
                         <div key={waybillIndex} className="p-3 bg-white rounded-lg">
-                          <div className="flex gap-3 items-end">
-                            <div className="flex-1 min-w-[150px]">
-                              <Label className="text-xs text-gray-500">运单号</Label>
-                              <Input
-                                value={waybill.waybillNo}
-                                onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'waybillNo', e.target.value)}
-                                placeholder="输入运单号"
-                              />
+                          <div className="grid grid-cols-1 gap-3">
+                            {/* 第一行：运单号、结算数量 */}
+                            <div className="flex gap-3 items-end">
+                              <div className="flex-1 min-w-[150px]">
+                                <Label className="text-xs text-gray-500">运单号</Label>
+                                <Input
+                                  value={waybill.waybillNo}
+                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'waybillNo', e.target.value)}
+                                  placeholder="输入运单号"
+                                />
+                              </div>
+                              <div className="w-28">
+                                <Label className="text-xs text-gray-500">结算数量</Label>
+                                <Input
+                                  type="number"
+                                  step="1"
+                                  value={waybill.settlementQuantity}
+                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'settlementQuantity', e.target.value)}
+                                  placeholder="数量"
+                                />
+                              </div>
+                              {receivable.waybills.length > 1 && (
+                                <Button 
+                                  size="sm" 
+                                  variant="ghost" 
+                                  onClick={() => handleRemoveWaybill(receivableIndex, waybillIndex)}
+                                  className="text-red-600 hover:bg-red-50 flex-shrink-0"
+                                >
+                                  删除
+                                </Button>
+                              )}
                             </div>
-                            <div className="w-28">
-                              <Label className="text-xs text-gray-500">结算数量</Label>
-                              <Input
-                                type="number"
-                                step="1"
-                                value={waybill.settlementQuantity}
-                                onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'settlementQuantity', e.target.value)}
-                                placeholder="数量"
-                              />
+                            {/* 第二行：铁路运费 */}
+                            <div className="flex gap-3 items-end bg-blue-50 p-2 rounded">
+                              <div className="w-20 flex-shrink-0">
+                                <Label className="text-xs text-gray-500">税率</Label>
+                                <Input
+                                  value="9%"
+                                  disabled
+                                  className="bg-gray-100 text-center"
+                                />
+                              </div>
+                              <div className="flex-1 min-w-[120px]">
+                                <Label className="text-xs text-gray-500">铁路运费-应收含税金额</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={waybill.receivableAmountWithTax}
+                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'receivableAmountWithTax', e.target.value)}
+                                  placeholder="自动计算"
+                                  className="bg-white"
+                                  readOnly
+                                />
+                              </div>
+                              <div className="flex-1 min-w-[120px]">
+                                <Label className="text-xs text-gray-500">铁路运费-应收未税金额</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={waybill.receivableAmountWithoutTax}
+                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'receivableAmountWithoutTax', e.target.value)}
+                                  placeholder="自动计算"
+                                  className="bg-white"
+                                  readOnly
+                                />
+                              </div>
+                              <div className="flex-1 min-w-[120px]">
+                                <Label className="text-xs text-gray-500">铁路运费-应收税额</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={waybill.receivableTaxAmount}
+                                  readOnly
+                                  className="bg-gray-100"
+                                  placeholder="自动计算"
+                                />
+                              </div>
                             </div>
-                            <div className="w-20">
-                              <Label className="text-xs text-gray-500">税率</Label>
-                              <Input
-                                value="9%"
-                                disabled
-                                className="bg-gray-100 text-center"
-                              />
+                            {/* 第三行：服务费 */}
+                            <div className="flex gap-3 items-end bg-green-50 p-2 rounded">
+                              <div className="w-20 flex-shrink-0">
+                                <Label className="text-xs text-gray-500">税率</Label>
+                                <Input
+                                  value="6%"
+                                  disabled
+                                  className="bg-gray-100 text-center"
+                                />
+                              </div>
+                              <div className="flex-1 min-w-[120px]">
+                                <Label className="text-xs text-gray-500">服务费-应收含税金额</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={waybill.serviceFeeAmountWithTax}
+                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'serviceFeeAmountWithTax', e.target.value)}
+                                  placeholder="自动计算"
+                                  className="bg-white"
+                                  readOnly
+                                />
+                              </div>
+                              <div className="flex-1 min-w-[120px]">
+                                <Label className="text-xs text-gray-500">服务费-应收未税金额</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={waybill.serviceFeeAmountWithoutTax}
+                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'serviceFeeAmountWithoutTax', e.target.value)}
+                                  placeholder="自动计算"
+                                  className="bg-white"
+                                  readOnly
+                                />
+                              </div>
+                              <div className="flex-1 min-w-[120px]">
+                                <Label className="text-xs text-gray-500">服务费-应收税额</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={waybill.serviceFeeTaxAmount}
+                                  readOnly
+                                  className="bg-gray-100"
+                                  placeholder="自动计算"
+                                />
+                              </div>
                             </div>
-                            <div className="flex-1 min-w-[140px]">
-                              <Label className="text-xs text-gray-500">应收含税金额</Label>
-                              <Input
-                                type="number"
-                                step="0.01"
-                                value={waybill.receivableAmountWithTax}
-                                onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'receivableAmountWithTax', e.target.value)}
-                                placeholder="输入金额"
-                              />
-                            </div>
-                            <div className="flex-1 min-w-[140px]">
-                              <Label className="text-xs text-gray-500">应收未税金额</Label>
-                              <Input
-                                type="number"
-                                step="0.01"
-                                value={waybill.receivableAmountWithoutTax}
-                                onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'receivableAmountWithoutTax', e.target.value)}
-                                placeholder="自动计算/可修改"
-                                className="bg-white"
-                              />
-                            </div>
-                            <div className="w-28 flex-shrink-0">
-                              <Label className="text-xs text-gray-500">应收税额</Label>
-                              <Input
-                                type="number"
-                                step="0.01"
-                                value={waybill.receivableTaxAmount}
-                                readOnly
-                                className="bg-gray-100"
-                                placeholder="自动计算"
-                              />
-                            </div>
-                            {receivable.waybills.length > 1 && (
-                              <Button 
-                                size="sm" 
-                                variant="ghost" 
-                                onClick={() => handleRemoveWaybill(receivableIndex, waybillIndex)}
-                                className="text-red-600 hover:bg-red-50 self-end flex-shrink-0"
-                              >
-                                删除
-                              </Button>
-                            )}
                           </div>
                         </div>
                       ))}
                       
                       {/* 合计行 */}
-                      <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
-                        <div className="flex gap-3 items-center">
-                          <div className="flex-1 min-w-[150px]">
-                            <Label className="text-xs text-gray-500">合计</Label>
-                            <div className="font-semibold text-gray-900">共 {receivable.waybills.length} 条</div>
-                          </div>
-                          <div className="w-28">
-                            <Label className="text-xs text-gray-500">结算数量合计</Label>
-                            <div className="font-semibold text-gray-900">
-                              {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.settlementQuantity) || 0), 0).toLocaleString('zh-CN')}
+                      <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                        <div className="grid grid-cols-1 gap-3">
+                          {/* 第一行：运单数量、结算数量合计 */}
+                          <div className="flex gap-3 items-center">
+                            <div className="flex-1 min-w-[150px]">
+                              <Label className="text-xs text-gray-500">合计</Label>
+                              <div className="font-semibold text-gray-900">共 {receivable.waybills.length} 条</div>
+                            </div>
+                            <div className="w-28">
+                              <Label className="text-xs text-gray-500">结算数量合计</Label>
+                              <div className="font-semibold text-gray-900">
+                                {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.settlementQuantity) || 0), 0).toLocaleString('zh-CN')}
+                              </div>
                             </div>
                           </div>
-                          <div className="w-20">
-                            <Label className="text-xs text-gray-500">税率</Label>
-                            <div className="font-semibold text-gray-900 text-center">9%</div>
-                          </div>
-                          <div className="flex-1 min-w-[140px]">
-                            <Label className="text-xs text-gray-500">应收含税金额合计</Label>
-                            <div className="font-semibold text-gray-900">
-                              {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {/* 第二行：铁路运费合计 */}
+                          <div className="flex gap-3 items-center bg-blue-50 p-2 rounded">
+                            <div className="w-20 flex-shrink-0">
+                              <Label className="text-xs text-gray-500">税率</Label>
+                              <div className="font-semibold text-gray-900 text-center">9%</div>
+                            </div>
+                            <div className="flex-1 min-w-[120px]">
+                              <Label className="text-xs text-gray-500">铁路运费-应收含税金额合计</Label>
+                              <div className="font-semibold text-gray-900">
+                                {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </div>
+                            </div>
+                            <div className="flex-1 min-w-[120px]">
+                              <Label className="text-xs text-gray-500">铁路运费-应收未税金额合计</Label>
+                              <div className="font-semibold text-gray-900">
+                                {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </div>
+                            </div>
+                            <div className="flex-1 min-w-[120px]">
+                              <Label className="text-xs text-gray-500">铁路运费-应收税额合计</Label>
+                              <div className="font-semibold text-gray-900">
+                                {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </div>
                             </div>
                           </div>
-                          <div className="flex-1 min-w-[140px]">
-                            <Label className="text-xs text-gray-500">应收未税金额合计</Label>
-                            <div className="font-semibold text-gray-900">
-                              {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {/* 第三行：服务费合计 */}
+                          <div className="flex gap-3 items-center bg-green-50 p-2 rounded">
+                            <div className="w-20 flex-shrink-0">
+                              <Label className="text-xs text-gray-500">税率</Label>
+                              <div className="font-semibold text-gray-900 text-center">6%</div>
                             </div>
-                          </div>
-                          <div className="w-28 flex-shrink-0">
-                            <Label className="text-xs text-gray-500">应收税额合计</Label>
-                            <div className="font-semibold text-gray-900">
-                              {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.receivableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            <div className="flex-1 min-w-[120px]">
+                              <Label className="text-xs text-gray-500">服务费-应收含税金额合计</Label>
+                              <div className="font-semibold text-gray-900">
+                                {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.serviceFeeAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </div>
+                            </div>
+                            <div className="flex-1 min-w-[120px]">
+                              <Label className="text-xs text-gray-500">服务费-应收未税金额合计</Label>
+                              <div className="font-semibold text-gray-900">
+                                {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.serviceFeeAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </div>
+                            </div>
+                            <div className="flex-1 min-w-[120px]">
+                              <Label className="text-xs text-gray-500">服务费-应收税额合计</Label>
+                              <div className="font-semibold text-gray-900">
+                                {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.serviceFeeTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </div>
                             </div>
                           </div>
                         </div>
