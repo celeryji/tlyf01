@@ -24,6 +24,8 @@ export async function POST(request: NextRequest) {
 
 注意：图片中可能包含多张发票，请务必识别所有发票，不要遗漏任何一张。
 
+特别重要：对于增值税专票，请仔细检查发票的"备注"栏，如果备注中包含"印花税"字样，请提取印花税金额。
+
 请严格按照以下JSON格式返回，不要包含其他文字说明：
 {
   "invoices": [
@@ -32,7 +34,9 @@ export async function POST(request: NextRequest) {
       "taxRate": 数字,
       "amountWithTax": 数字,
       "amountWithoutTax": 数字,
-      "taxAmount": 数字
+      "taxAmount": 数字,
+      "hasStampDuty": true|false,
+      "stampDutyAmount": 数字（如果备注中有印花税）
     }
   ],
   "recognitionSuccess": true|false,
@@ -44,6 +48,12 @@ export async function POST(request: NextRequest) {
 - 如果发票抬头显示"增值税普通发票"，返回"增值税普票"
 - 如果发票抬头显示"增值税专用发票"，返回"增值税专票"
 - 如果是印花税票，返回"印花税"
+
+印花税识别规则：
+- 只检查"增值税专票"的备注栏
+- 如果备注栏中有"印花税"字样，设置hasStampDuty为true
+- 同时提取印花税的金额，设置stampDutyAmount
+- 如果没有印花税或不是增值税专票，hasStampDuty设为false，stampDutyAmount设为0
 
 税率规则：
 - 税率只返回数字，不要百分号
@@ -60,7 +70,8 @@ export async function POST(request: NextRequest) {
 重要提示：
 1. 请仔细检查图片，不要遗漏任何一张发票
 2. 如果图片中没有发票或无法识别，设置recognitionSuccess为false并说明原因
-3. 确保totalInvoiceCount与invoices数组长度一致`,
+3. 确保totalInvoiceCount与invoices数组长度一致
+4. 务必检查每张增值税专票的备注栏是否有印花税`,
           },
           {
             type: 'image_url' as const,
@@ -96,12 +107,16 @@ export async function POST(request: NextRequest) {
             amountWithTax: number;
             amountWithoutTax: number;
             taxAmount: number;
+            hasStampDuty?: boolean;
+            stampDutyAmount?: number;
           }) => ({
             invoiceType: invoice.invoiceType || '增值税普票',
             taxRate: invoice.taxRate || 0,
             amountWithTax: invoice.amountWithTax || 0,
             amountWithoutTax: invoice.amountWithoutTax || 0,
             taxAmount: invoice.taxAmount || 0,
+            hasStampDuty: invoice.hasStampDuty || false,
+            stampDutyAmount: invoice.stampDutyAmount || 0,
           }));
           result.totalInvoiceCount = result.invoices.length;
         }

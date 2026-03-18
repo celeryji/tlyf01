@@ -219,21 +219,47 @@ export default function RailwayPaymentManagement() {
           const result = await response.json();
 
           if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
-            // 添加所有识别到的发票明细行
-            const newDetails = result.invoices.map((invoice: {
+            // 添加所有识别到的发票明细行，以及印花税明细行
+            const newDetails: Array<{
+              invoiceType: InvoiceType;
+              taxRate: number;
+              payableAmountWithTax: string;
+              payableAmountWithoutTax: string;
+              payableTaxAmount: string;
+              isManualEdit: boolean;
+            }> = [];
+            
+            result.invoices.forEach((invoice: {
               invoiceType: string;
               taxRate: number;
               amountWithTax: number;
               amountWithoutTax: number;
               taxAmount: number;
-            }) => ({
-              invoiceType: invoice.invoiceType as InvoiceType,
-              taxRate: invoice.taxRate,
-              payableAmountWithTax: invoice.amountWithTax.toString(),
-              payableAmountWithoutTax: invoice.amountWithoutTax.toString(),
-              payableTaxAmount: invoice.taxAmount.toString(),
-              isManualEdit: false,
-            }));
+              hasStampDuty?: boolean;
+              stampDutyAmount?: number;
+            }) => {
+              // 添加发票明细行
+              newDetails.push({
+                invoiceType: invoice.invoiceType as InvoiceType,
+                taxRate: invoice.taxRate,
+                payableAmountWithTax: invoice.amountWithTax.toString(),
+                payableAmountWithoutTax: invoice.amountWithoutTax.toString(),
+                payableTaxAmount: invoice.taxAmount.toString(),
+                isManualEdit: false,
+              });
+              
+              // 如果有印花税，额外添加印花税明细行
+              if (invoice.hasStampDuty && invoice.stampDutyAmount && invoice.stampDutyAmount > 0) {
+                newDetails.push({
+                  invoiceType: '印花税' as InvoiceType,
+                  taxRate: 0,
+                  payableAmountWithTax: invoice.stampDutyAmount.toString(),
+                  payableAmountWithoutTax: invoice.stampDutyAmount.toString(),
+                  payableTaxAmount: '0',
+                  isManualEdit: false,
+                });
+              }
+            });
             
             setFormData(prev => ({
               ...prev,
