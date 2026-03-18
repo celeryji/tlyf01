@@ -545,31 +545,38 @@ export default function RailwayPaymentManagement() {
       }
     });
     
-    // 计算每个运单的应收含税金额（最后一个倒减）
+    // 计算每个运单的应收含税金额和应收未税金额（最后一个倒减）
     return receivables.map((receivable, receivableIndex) => {
-      const receivableAmount = receivableAmounts[receivableIndex];
+      const receivableAmountWithTax = receivableAmounts[receivableIndex];
+      // 应收单的应收未税金额合计 = 应收含税金额合计 / 1.09
+      const receivableAmountWithoutTax = Math.round((receivableAmountWithTax / 1.09) * 100) / 100;
       const waybillSettlementQtySum = allSettlementQuantities[receivableIndex];
       
       if (waybillSettlementQtySum === 0) return receivable;
       
-      let waybillAllocatedAmount = 0;
+      let waybillAllocatedAmountWithTax = 0;
+      let waybillAllocatedAmountWithoutTax = 0;
       
       const updatedWaybills = receivable.waybills.map((waybill, waybillIndex) => {
         const settlementQty = parseFloat(waybill.settlementQuantity) || 0;
         
         let amountWithTax: number;
+        let amountWithoutTax: number;
         
         if (waybillIndex === receivable.waybills.length - 1) {
           // 最后一个运单：倒减
-          amountWithTax = Math.round((receivableAmount - waybillAllocatedAmount) * 100) / 100;
+          amountWithTax = Math.round((receivableAmountWithTax - waybillAllocatedAmountWithTax) * 100) / 100;
+          amountWithoutTax = Math.round((receivableAmountWithoutTax - waybillAllocatedAmountWithoutTax) * 100) / 100;
         } else {
-          // 按比例分配
-          amountWithTax = Math.round((settlementQty / waybillSettlementQtySum) * receivableAmount * 100) / 100;
-          waybillAllocatedAmount += amountWithTax;
+          // 按比例分配应收含税金额
+          amountWithTax = Math.round((settlementQty / waybillSettlementQtySum) * receivableAmountWithTax * 100) / 100;
+          waybillAllocatedAmountWithTax += amountWithTax;
+          // 应收未税金额 = 应收含税金额 / 1.09
+          amountWithoutTax = Math.round((amountWithTax / 1.09) * 100) / 100;
+          waybillAllocatedAmountWithoutTax += amountWithoutTax;
         }
         
-        // 计算应收未税金额和税额
-        const amountWithoutTax = Math.round((amountWithTax / 1.09) * 100) / 100;
+        // 应收税额 = 应收含税金额 - 应收未税金额
         const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
         
         return {
