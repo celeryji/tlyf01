@@ -949,7 +949,9 @@ export default function RailwayPaymentManagement() {
                                         {/* 合计行 */}
                                         <TableRow className="bg-gray-100 font-semibold">
                                           <TableCell>合计</TableCell>
-                                          <TableCell></TableCell>
+                                          <TableCell className="text-center">
+                                            {receivable.waybills.reduce((sum, w) => sum + w.settlementQuantity, 0).toLocaleString('zh-CN')}
+                                          </TableCell>
                                           <TableCell className="text-right">
                                             {formatAmount(receivable.totalReceivableAmountWithTax)}
                                           </TableCell>
