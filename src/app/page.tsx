@@ -2099,11 +2099,11 @@ export default function RailwayPaymentManagement() {
                         <div className="grid grid-cols-1 gap-3">
                           {/* 第一行：运单数量、结算数量合计 */}
                           <div className="flex gap-3 items-center">
-                            <div className="flex-1 min-w-[150px]">
+                            <div className="w-24 flex-shrink-0">
                               <Label className="text-xs text-gray-500">合计</Label>
                               <div className="font-semibold text-gray-900">共 {receivable.waybills.length} 条</div>
                             </div>
-                            <div className="w-28">
+                            <div className="flex-1">
                               <Label className="text-xs text-gray-500">结算数量合计</Label>
                               <div className="font-semibold text-gray-900">
                                 {receivable.waybills.reduce((sum, w) => sum + (parseFloat(w.settlementQuantity) || 0), 0).toLocaleString('zh-CN')}
