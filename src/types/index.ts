@@ -38,6 +38,11 @@ export interface PaymentRecord {
   totalAmountWithTax: number; // 应付含税金额合计
   totalAmountWithoutTax: number; // 应付未税金额合计
   totalTaxAmount: number; // 应付税额合计
+  attachments?: Array<{
+    id: string;
+    name: string;
+    data: string; // base64数据
+  }>;
   createdAt: string;
   updatedAt: string;
   // 应收计算数据（多个应收单）

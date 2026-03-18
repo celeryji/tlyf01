@@ -489,6 +489,7 @@ export default function RailwayPaymentManagement() {
       id: Date.now().toString(),
       paymentNo: paymentNo,
       details: newDetails,
+      attachments: formData.attachments,
       ...totals,
       createdAt: new Date().toLocaleString('zh-CN'),
       updatedAt: new Date().toLocaleString('zh-CN'),
@@ -524,7 +525,7 @@ export default function RailwayPaymentManagement() {
         payableTaxAmount: d.payableTaxAmount.toString(),
         isManualEdit: true, // 编辑时默认认为是手工修改过的，保持原有值
       })),
-      attachments: [],
+      attachments: record.attachments || [],
     });
     setIsEditDialogOpen(true);
   };
@@ -574,6 +575,7 @@ export default function RailwayPaymentManagement() {
       ...editingRecord,
       paymentNo: formData.paymentNo,
       details: updatedDetails,
+      attachments: formData.attachments,
       ...totals,
       updatedAt: new Date().toLocaleString('zh-CN'),
     };
