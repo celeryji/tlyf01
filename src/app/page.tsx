@@ -1536,30 +1536,32 @@ export default function RailwayPaymentManagement() {
                 </div>
               )}
               {/* 合计行 */}
-              <div className="bg-gray-100 p-3 rounded grid grid-cols-6 gap-4 items-center">
-                <div className="font-semibold text-gray-700 w-12 text-center">序号</div>
-                <div className="font-semibold text-gray-700">合计</div>
-                <div></div>
-                <div></div>
-                <div className="text-right font-semibold text-gray-900">
-                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <div className="bg-gray-100 p-3 rounded flex flex-wrap gap-6 items-center justify-start">
+                <div className="text-right">
+                  <span className="text-sm text-gray-600 mr-2">应付含税金额合计：</span>
+                  <span className="font-semibold text-gray-900">
+                    {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
-                <div className="text-right font-semibold text-gray-900">
-                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <div className="text-right">
+                  <span className="text-sm text-gray-600 mr-2">应付未税金额合计：</span>
+                  <span className="font-semibold text-gray-900">
+                    {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableAmountWithoutTax) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
-                <div className="text-right font-semibold text-gray-900">
-                  {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                <div className="text-right">
+                  <span className="text-sm text-gray-600 mr-2">应付税额合计：</span>
+                  <span className="font-semibold text-gray-900">
+                    {formData.details.reduce((sum, d) => sum + (parseFloat(d.payableTaxAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
               </div>
               <div className="space-y-3">
                 {formData.details.map((detail, index) => (
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
                     <div className="flex gap-3 items-end">
-                      <div className="w-12 flex-shrink-0">
-                        <Label className="text-xs text-gray-500">序号</Label>
-                        <div className="h-9 flex items-center justify-center font-semibold text-gray-700">
-                          {index + 1}
-                        </div>
+                      <div className="w-12 flex-shrink-0 flex items-end justify-center">
+                        <span className="text-lg font-semibold text-gray-700">{index + 1}</span>
                       </div>
                       <div className="flex-1 min-w-[150px]">
                         <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 发票类型</Label>
