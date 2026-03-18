@@ -1057,11 +1057,20 @@ export default function RailwayPaymentManagement() {
                   <TableHead className="font-semibold text-right">应付含税金额合计</TableHead>
                   <TableHead className="font-semibold text-right">应付未税金额合计</TableHead>
                   <TableHead className="font-semibold text-right">应付税额合计</TableHead>
+                  <TableHead className="font-semibold text-center">创建时间</TableHead>
                   <TableHead className="font-semibold text-center">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paymentRecords.map((record) => (
+                {paymentRecords
+                  .slice()
+                  .sort((a, b) => {
+                    // 按创建时间倒序排列
+                    const timeA = new Date(a.createdAt || '').getTime();
+                    const timeB = new Date(b.createdAt || '').getTime();
+                    return timeB - timeA;
+                  })
+                  .map((record) => (
                   <>
                     {/* 主数据行 */}
                     <TableRow 
@@ -1088,6 +1097,9 @@ export default function RailwayPaymentManagement() {
                       </TableCell>
                       <TableCell className="text-right">
                         {formatAmount(record.totalTaxAmount)}
+                      </TableCell>
+                      <TableCell className="text-center text-sm text-gray-600">
+                        {record.createdAt}
                       </TableCell>
                       <TableCell className="text-center">
                         <div className="flex justify-center space-x-2">
