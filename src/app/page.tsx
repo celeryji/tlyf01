@@ -1638,7 +1638,7 @@ export default function RailwayPaymentManagement() {
           setUploadError('');
         }
       }}>
-        <DialogContent className="w-auto min-w-[800px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-auto min-w-[1000px] max-w-[95vw] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>编辑应付单</DialogTitle>
             <DialogDescription>修改应付单信息及明细数据</DialogDescription>
