@@ -317,16 +317,19 @@ export default function RailwayPaymentManagement() {
   // 初始化：从 localStorage 读取数据
   useEffect(() => {
     const saved = localStorage.getItem('railwayPaymentRecords');
-    if (saved) {
+    if (saved !== null) {
+      // localStorage中有数据（包括空数组），使用它
       try {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.length > 0) {
+        // 无论是否为空数组，都使用localStorage的数据
+        if (Array.isArray(parsed)) {
           setPaymentRecords(parsed);
         }
       } catch {
         // 解析失败，使用初始数据
       }
     }
+    // 如果localStorage中没有数据，保持initialData
     setIsInitialized(true);
   }, []);
 
