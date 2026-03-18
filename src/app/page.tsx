@@ -1440,7 +1440,7 @@ export default function RailwayPaymentManagement() {
                   {/* 应收单号 */}
                   <div className="flex items-center gap-4 mb-4">
                     <div className="flex-1 grid grid-cols-4 items-center gap-4">
-                      <Label className="text-right font-semibold">铁路应收单号</Label>
+                      <Label className="text-right font-semibold"><span className="text-red-500">*</span> 铁路应收单号</Label>
                       <Input
                         className="col-span-3"
                         value={receivable.receivableNo}
