@@ -984,6 +984,20 @@ export default function RailwayPaymentManagement() {
                             {/* 应付明细 */}
                             <div className="mb-4">
                               <h4 className="text-sm font-semibold text-gray-700 mb-2">应付明细</h4>
+                              {/* 合计行 */}
+                              <div className="bg-gray-100 p-3 rounded mb-2 grid grid-cols-5 gap-4">
+                                <div className="font-semibold text-gray-700">合计</div>
+                                <div></div>
+                                <div className="text-right font-semibold text-gray-900">
+                                  {formatAmount(record.totalAmountWithTax)}
+                                </div>
+                                <div className="text-right font-semibold text-gray-900">
+                                  {formatAmount(record.totalAmountWithoutTax)}
+                                </div>
+                                <div className="text-right font-semibold text-gray-900">
+                                  {formatAmount(record.totalTaxAmount)}
+                                </div>
+                              </div>
                               <Table>
                                 <TableHeader>
                                   <TableRow>
@@ -1120,7 +1134,7 @@ export default function RailwayPaymentManagement() {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label className="text-right">应付单号</Label>
+                <Label className="text-right"><span className="text-red-500">*</span> 应付单号</Label>
                 <Input
                   className="col-span-3"
                   value={formData.paymentNo}
@@ -1152,7 +1166,7 @@ export default function RailwayPaymentManagement() {
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
                     <div className="flex gap-3 items-end">
                       <div className="flex-1 min-w-[150px]">
-                        <Label className="text-xs text-gray-500">发票类型</Label>
+                        <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 发票类型</Label>
                         <Select
                           value={detail.invoiceType}
                           onValueChange={(value) => handleDetailChange(index, 'invoiceType', value)}
@@ -1168,7 +1182,7 @@ export default function RailwayPaymentManagement() {
                         </Select>
                       </div>
                       <div className="w-24">
-                        <Label className="text-xs text-gray-500">税率</Label>
+                        <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 税率</Label>
                         <Select
                           value={detail.taxRate.toString()}
                           onValueChange={(value) => handleDetailChange(index, 'taxRate', value)}
@@ -1184,7 +1198,7 @@ export default function RailwayPaymentManagement() {
                         </Select>
                       </div>
                       <div className="flex-1 min-w-[140px]">
-                        <Label className="text-xs text-gray-500">应付含税金额</Label>
+                        <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 应付含税金额</Label>
                         <Input
                           type="number"
                           step="0.01"
@@ -1194,7 +1208,7 @@ export default function RailwayPaymentManagement() {
                         />
                       </div>
                       <div className="flex-1 min-w-[140px]">
-                        <Label className="text-xs text-gray-500">应付未税金额</Label>
+                        <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 应付未税金额</Label>
                         <Input
                           type="number"
                           step="0.01"
@@ -1251,7 +1265,7 @@ export default function RailwayPaymentManagement() {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <div className="grid grid-cols-4 items-center gap-4">
-                <Label className="text-right">应付单号</Label>
+                <Label className="text-right"><span className="text-red-500">*</span> 应付单号</Label>
                 <Input
                   className="col-span-3"
                   value={formData.paymentNo}
@@ -1282,7 +1296,7 @@ export default function RailwayPaymentManagement() {
                   <div key={index} className="p-4 bg-gray-50 rounded-lg">
                     <div className="flex gap-3 items-end">
                       <div className="flex-1 min-w-[150px]">
-                        <Label className="text-xs text-gray-500">发票类型</Label>
+                        <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 发票类型</Label>
                         <Select
                           value={detail.invoiceType}
                           onValueChange={(value) => handleDetailChange(index, 'invoiceType', value)}
@@ -1298,7 +1312,7 @@ export default function RailwayPaymentManagement() {
                         </Select>
                       </div>
                       <div className="w-24">
-                        <Label className="text-xs text-gray-500">税率</Label>
+                        <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 税率</Label>
                         <Select
                           value={detail.taxRate.toString()}
                           onValueChange={(value) => handleDetailChange(index, 'taxRate', value)}
@@ -1314,7 +1328,7 @@ export default function RailwayPaymentManagement() {
                         </Select>
                       </div>
                       <div className="flex-1 min-w-[140px]">
-                        <Label className="text-xs text-gray-500">应付含税金额</Label>
+                        <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 应付含税金额</Label>
                         <Input
                           type="number"
                           step="0.01"
@@ -1324,7 +1338,7 @@ export default function RailwayPaymentManagement() {
                         />
                       </div>
                       <div className="flex-1 min-w-[140px]">
-                        <Label className="text-xs text-gray-500">应付未税金额</Label>
+                        <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 应付未税金额</Label>
                         <Input
                           type="number"
                           step="0.01"
