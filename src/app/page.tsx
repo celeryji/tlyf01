@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User, Calculator, Upload, Loader2, Eye, X } from 'lucide-react';
+import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User, Calculator, Upload, Loader2, Eye, X, Download } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -588,6 +589,110 @@ export default function RailwayPaymentManagement() {
     setDeletingRecord(null);
   };
 
+  // 导出Excel
+  const handleExportToExcel = (record: PaymentRecord) => {
+    const workbook = XLSX.utils.book_new();
+
+    // 应付明细Sheet
+    const paymentData = [
+      ['应付单号', record.paymentNo],
+      ['创建时间', record.createdAt],
+      ['更新时间', record.updatedAt],
+      [],
+      ['发票类型', '税率', '应付含税金额', '应付未税金额', '应付税额'],
+      ...record.details.map(detail => [
+        detail.invoiceType,
+        `${detail.taxRate}%`,
+        detail.payableAmountWithTax,
+        detail.payableAmountWithoutTax,
+        detail.payableTaxAmount,
+      ]),
+      [],
+      ['合计', '', record.totalAmountWithTax, record.totalAmountWithoutTax, record.totalTaxAmount],
+    ];
+    const paymentSheet = XLSX.utils.aoa_to_sheet(paymentData);
+    
+    // 设置列宽
+    paymentSheet['!cols'] = [
+      { wch: 15 },
+      { wch: 10 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 15 },
+    ];
+    
+    XLSX.utils.book_append_sheet(workbook, paymentSheet, '应付明细');
+
+    // 应收明细Sheet（如果有）
+    if (record.receivableRecords && record.receivableRecords.length > 0) {
+      const receivableData: (string | number)[][] = [
+        ['应收明细'],
+        [],
+      ];
+
+      record.receivableRecords.forEach((receivable, index) => {
+        // 应收单标题
+        receivableData.push([`应收单号：${receivable.receivableNo}`]);
+        receivableData.push([]);
+        
+        // 表头
+        receivableData.push([
+          '运单号', '结算数量',
+          '铁路运费-应收含税金额', '铁路运费-应收未税金额', '铁路运费-应收税额',
+          '服务费-应收含税金额', '服务费-应收未税金额', '服务费-应收税额',
+        ]);
+        
+        // 数据行
+        receivable.waybills.forEach(waybill => {
+          receivableData.push([
+            waybill.waybillNo,
+            waybill.settlementQuantity,
+            waybill.receivableAmountWithTax,
+            waybill.receivableAmountWithoutTax,
+            waybill.receivableTaxAmount,
+            waybill.serviceFeeAmountWithTax || 0,
+            waybill.serviceFeeAmountWithoutTax || 0,
+            waybill.serviceFeeTaxAmount || 0,
+          ]);
+        });
+        
+        // 合计行
+        receivableData.push([
+          '合计',
+          receivable.waybills.reduce((sum, w) => sum + w.settlementQuantity, 0),
+          receivable.totalReceivableAmountWithTax,
+          receivable.totalReceivableAmountWithoutTax,
+          receivable.totalReceivableTaxAmount,
+          receivable.totalServiceFeeAmountWithTax || 0,
+          receivable.totalServiceFeeAmountWithoutTax || 0,
+          receivable.totalServiceFeeTaxAmount || 0,
+        ]);
+        
+        receivableData.push([]);
+      });
+
+      const receivableSheet = XLSX.utils.aoa_to_sheet(receivableData);
+      
+      // 设置列宽
+      receivableSheet['!cols'] = [
+        { wch: 20 },
+        { wch: 12 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 18 },
+        { wch: 20 },
+        { wch: 20 },
+        { wch: 16 },
+      ];
+      
+      XLSX.utils.book_append_sheet(workbook, receivableSheet, '应收明细');
+    }
+
+    // 下载文件
+    const fileName = `${record.paymentNo}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    XLSX.writeFile(workbook, fileName);
+  };
+
   // 应收计算相关函数
   const handleReceivableClick = (record: PaymentRecord) => {
     setCurrentPaymentRecord(record);
@@ -1137,6 +1242,16 @@ export default function RailwayPaymentManagement() {
                             title="删除"
                           >
                             <Trash2 className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleExportToExcel(record);
+                            }}
+                            className="p-1 hover:bg-purple-50 rounded text-purple-600"
+                            title="导出Excel"
+                          >
+                            <Download className="h-4 w-4" />
                           </button>
                         </div>
                       </TableCell>
