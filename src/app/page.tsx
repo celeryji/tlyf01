@@ -1479,7 +1479,7 @@ export default function RailwayPaymentManagement() {
                             {/* 第一行：运单号、结算数量 */}
                             <div className="flex gap-3 items-end">
                               <div className="flex-1 min-w-[150px]">
-                                <Label className="text-xs text-gray-500">运单号</Label>
+                                <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 运单号</Label>
                                 <Input
                                   value={waybill.waybillNo}
                                   onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'waybillNo', e.target.value)}
@@ -1487,7 +1487,7 @@ export default function RailwayPaymentManagement() {
                                 />
                               </div>
                               <div className="w-28">
-                                <Label className="text-xs text-gray-500">结算数量</Label>
+                                <Label className="text-xs text-gray-500"><span className="text-red-500">*</span> 结算数量</Label>
                                 <Input
                                   type="number"
                                   step="1"
@@ -1523,10 +1523,9 @@ export default function RailwayPaymentManagement() {
                                   type="number"
                                   step="0.01"
                                   value={waybill.receivableAmountWithTax}
-                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'receivableAmountWithTax', e.target.value)}
                                   placeholder="自动计算"
-                                  className="bg-white"
-                                  readOnly
+                                  className="bg-gray-100"
+                                  disabled
                                 />
                               </div>
                               <div className="flex-1 min-w-[120px]">
@@ -1535,10 +1534,9 @@ export default function RailwayPaymentManagement() {
                                   type="number"
                                   step="0.01"
                                   value={waybill.receivableAmountWithoutTax}
-                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'receivableAmountWithoutTax', e.target.value)}
                                   placeholder="自动计算"
-                                  className="bg-white"
-                                  readOnly
+                                  className="bg-gray-100"
+                                  disabled
                                 />
                               </div>
                               <div className="flex-1 min-w-[120px]">
@@ -1569,10 +1567,9 @@ export default function RailwayPaymentManagement() {
                                   type="number"
                                   step="0.01"
                                   value={waybill.serviceFeeAmountWithTax}
-                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'serviceFeeAmountWithTax', e.target.value)}
                                   placeholder="自动计算"
-                                  className="bg-white"
-                                  readOnly
+                                  className="bg-gray-100"
+                                  disabled
                                 />
                               </div>
                               <div className="flex-1 min-w-[120px]">
@@ -1581,10 +1578,9 @@ export default function RailwayPaymentManagement() {
                                   type="number"
                                   step="0.01"
                                   value={waybill.serviceFeeAmountWithoutTax}
-                                  onChange={(e) => handleWaybillChange(receivableIndex, waybillIndex, 'serviceFeeAmountWithoutTax', e.target.value)}
                                   placeholder="自动计算"
-                                  className="bg-white"
-                                  readOnly
+                                  className="bg-gray-100"
+                                  disabled
                                 />
                               </div>
                               <div className="flex-1 min-w-[120px]">
