@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ChevronUp, ChevronDown, Edit2, Trash2, Plus, User, Calculator } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -496,6 +496,98 @@ export default function RailwayPaymentManagement() {
     }
   };
 
+  // 计算应收含税金额总计
+  const calculateTotalReceivableAmountWithTax = useCallback(() => {
+    if (!currentPaymentRecord) return 0;
+    
+    let normalInvoiceSum = 0;
+    let specialInvoiceSum = 0;
+    
+    currentPaymentRecord.details.forEach(detail => {
+      if (detail.invoiceType === '增值税普票' && detail.taxRate === 0) {
+        normalInvoiceSum += detail.payableAmountWithTax;
+      } else if (detail.invoiceType === '增值税专票' && detail.taxRate === 9) {
+        specialInvoiceSum += detail.payableAmountWithTax;
+      }
+    });
+    
+    return Math.round(normalInvoiceSum * 1.09 * 100) / 100 + specialInvoiceSum;
+  }, [currentPaymentRecord]);
+
+  // 自动计算并分配应收含税金额
+  const autoCalculateReceivableAmounts = useCallback((receivables: typeof receivableFormData.receivables) => {
+    const totalAmountWithTax = calculateTotalReceivableAmountWithTax();
+    if (totalAmountWithTax === 0) return receivables;
+    
+    // 计算所有应收单的结算数量合计
+    const allSettlementQuantities = receivables.map(r => 
+      r.waybills.reduce((sum, w) => sum + (parseFloat(w.settlementQuantity) || 0), 0)
+    );
+    const totalSettlementQuantity = allSettlementQuantities.reduce((sum, q) => sum + q, 0);
+    
+    if (totalSettlementQuantity === 0) return receivables;
+    
+    // 计算每个应收单的应收含税金额合计（最后一个倒减）
+    const receivableAmounts: number[] = [];
+    let allocatedAmount = 0;
+    
+    receivables.forEach((receivable, index) => {
+      const receivableSettlementQty = allSettlementQuantities[index];
+      
+      if (index === receivables.length - 1) {
+        // 最后一个应收单：倒减
+        receivableAmounts.push(Math.round((totalAmountWithTax - allocatedAmount) * 100) / 100);
+      } else {
+        // 按比例分配
+        const amount = Math.round((receivableSettlementQty / totalSettlementQuantity) * totalAmountWithTax * 100) / 100;
+        receivableAmounts.push(amount);
+        allocatedAmount += amount;
+      }
+    });
+    
+    // 计算每个运单的应收含税金额（最后一个倒减）
+    return receivables.map((receivable, receivableIndex) => {
+      const receivableAmount = receivableAmounts[receivableIndex];
+      const waybillSettlementQtySum = allSettlementQuantities[receivableIndex];
+      
+      if (waybillSettlementQtySum === 0) return receivable;
+      
+      let waybillAllocatedAmount = 0;
+      
+      const updatedWaybills = receivable.waybills.map((waybill, waybillIndex) => {
+        const settlementQty = parseFloat(waybill.settlementQuantity) || 0;
+        
+        let amountWithTax: number;
+        
+        if (waybillIndex === receivable.waybills.length - 1) {
+          // 最后一个运单：倒减
+          amountWithTax = Math.round((receivableAmount - waybillAllocatedAmount) * 100) / 100;
+        } else {
+          // 按比例分配
+          amountWithTax = Math.round((settlementQty / waybillSettlementQtySum) * receivableAmount * 100) / 100;
+          waybillAllocatedAmount += amountWithTax;
+        }
+        
+        // 计算应收未税金额和税额
+        const amountWithoutTax = Math.round((amountWithTax / 1.09) * 100) / 100;
+        const taxAmount = Math.round((amountWithTax - amountWithoutTax) * 100) / 100;
+        
+        return {
+          ...waybill,
+          receivableAmountWithTax: amountWithTax.toFixed(2),
+          receivableAmountWithoutTax: amountWithoutTax.toFixed(2),
+          receivableTaxAmount: taxAmount.toFixed(2),
+          isManualEdit: false,
+        };
+      });
+      
+      return {
+        ...receivable,
+        waybills: updatedWaybills,
+      };
+    });
+  }, [calculateTotalReceivableAmountWithTax]);
+
   // 添加运单
   const handleAddWaybill = (receivableIndex: number) => {
     const newReceivables = [...receivableFormData.receivables];
@@ -517,7 +609,9 @@ export default function RailwayPaymentManagement() {
       newReceivables[receivableIndex].waybills = newReceivables[receivableIndex].waybills.filter(
         (_, i) => i !== waybillIndex
       );
-      setReceivableFormData({ ...receivableFormData, receivables: newReceivables });
+      // 删除运单后重新计算金额
+      const updatedReceivables = autoCalculateReceivableAmounts(newReceivables);
+      setReceivableFormData({ ...receivableFormData, receivables: updatedReceivables });
     }
   };
 
@@ -538,6 +632,10 @@ export default function RailwayPaymentManagement() {
       waybill.waybillNo = value;
     } else if (field === 'settlementQuantity') {
       waybill.settlementQuantity = value;
+      // 结算数量变化时，自动计算所有应收含税金额
+      const updatedReceivables = autoCalculateReceivableAmounts(newReceivables);
+      setReceivableFormData({ ...receivableFormData, receivables: updatedReceivables });
+      return;
     } else if (field === 'receivableAmountWithTax') {
       waybill.receivableAmountWithTax = value;
       const amountWithTax = parseFloat(value) || 0;
@@ -1199,23 +1297,7 @@ export default function RailwayPaymentManagement() {
                   <div>
                     <Label className="text-xs text-gray-500">应收含税金额总计</Label>
                     <div className="text-lg font-bold text-gray-900">
-                      {(() => {
-                        // 计算应收含税金额总计
-                        let normalInvoiceSum = 0; // 增值税普票且税率为0的应付含税金额合计
-                        let specialInvoiceSum = 0; // 增值税专票且税率为9%的应付含税金额合计
-                        
-                        currentPaymentRecord.details.forEach(detail => {
-                          if (detail.invoiceType === '增值税普票' && detail.taxRate === 0) {
-                            normalInvoiceSum += detail.payableAmountWithTax;
-                          } else if (detail.invoiceType === '增值税专票' && detail.taxRate === 9) {
-                            specialInvoiceSum += detail.payableAmountWithTax;
-                          }
-                        });
-                        
-                        // 增值税普票合计 × 1.09（四舍五入保留2位小数）+ 增值税专票合计
-                        const total = Math.round(normalInvoiceSum * 1.09 * 100) / 100 + specialInvoiceSum;
-                        return total.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                      })()}
+                      {calculateTotalReceivableAmountWithTax().toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
                 </div>
