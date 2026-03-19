@@ -182,6 +182,61 @@ export default function RailwayPaymentManagement() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
+  // PDF转图片（在浏览器端处理）
+  const pdfToImages = async (pdfBase64: string): Promise<string[]> => {
+    // 动态加载pdf.js
+    const pdfjsLib = await import('pdfjs-dist');
+    
+    // 设置worker路径
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
+    
+    const images: string[] = [];
+    
+    try {
+      const pdfBuffer = Uint8Array.from(atob(pdfBase64.split(',')[1]), c => c.charCodeAt(0));
+      
+      const pdfDoc = await pdfjsLib.getDocument({
+        data: pdfBuffer,
+      }).promise;
+      
+      const numPages = pdfDoc.numPages;
+      
+      for (let i = 1; i <= numPages; i++) {
+        const page = await pdfDoc.getPage(i);
+        const scale = 2; // 放大倍数，提高清晰度
+        const viewport = page.getViewport({ scale });
+        
+        // 创建canvas
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        
+        // 设置背景为白色
+        if (context) {
+          context.fillStyle = 'white';
+          context.fillRect(0, 0, viewport.width, viewport.height);
+        }
+        
+        // 渲染PDF页面
+        await page.render({
+          canvasContext: context!,
+          viewport: viewport,
+          canvas: canvas,
+        } as Parameters<typeof page.render>[0]).promise;
+        
+        // 转换为base64图片
+        const imageData = canvas.toDataURL('image/png');
+        images.push(imageData);
+      }
+    } catch (error) {
+      console.error('PDF转换错误:', error);
+      throw error;
+    }
+    
+    return images;
+  };
+
   // 处理发票上传识别（支持多文件）
   const handleInvoiceUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -224,15 +279,32 @@ export default function RailwayPaymentManagement() {
           }],
         }));
 
-        // 调用识别API（支持图片和PDF文件）
-        if (file.type.startsWith('image/') || file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        // 判断是否为PDF文件
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        
+        // 如果是PDF，先转换为图片
+        let imagesToProcess: string[] = [];
+        if (isPdf) {
+          try {
+            imagesToProcess = await pdfToImages(base64Data);
+          } catch (pdfError) {
+            console.error('PDF转换失败:', pdfError);
+            setUploadError('PDF文件转换失败，请确保文件格式正确');
+            continue;
+          }
+        } else {
+          imagesToProcess = [base64Data];
+        }
+
+        // 对每张图片调用识别API
+        for (const imageData of imagesToProcess) {
           try {
             const response = await fetch('/api/recognize-invoice', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
               },
-              body: JSON.stringify({ fileData: base64Data }),
+              body: JSON.stringify({ fileData: imageData }),
             });
 
             const result = await response.json();

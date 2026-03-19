@@ -1,109 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
-import { createCanvas, loadImage, Image } from 'canvas';
-
-// Node.js环境polyfill
-if (typeof globalThis.DOMMatrix === 'undefined') {
-  // @ts-expect-error - polyfill for Node.js
-  globalThis.DOMMatrix = class DOMMatrix {
-    a = 1; b = 0; c = 0; d = 1; e = 0; f = 0;
-    constructor() {}
-    scale() { return this; }
-    translate() { return this; }
-    rotate() { return this; }
-    multiply() { return this; }
-    inverse() { return this; }
-    transformPoint() { return { x: 0, y: 0 }; }
-  };
-}
-
-// 提供Image polyfill
-if (typeof globalThis.Image === 'undefined') {
-  // @ts-expect-error - polyfill for Node.js
-  globalThis.Image = Image;
-}
-
-// 创建NodeCanvasFactory
-class NodeCanvasFactory {
-  create(width: number, height: number) {
-    const canvas = createCanvas(width, height);
-    const context = canvas.getContext('2d');
-    return {
-      canvas,
-      context,
-    };
-  }
-
-  reset(canvasAndContext: { canvas: ReturnType<typeof createCanvas>; context: ReturnType<typeof createCanvas>['getContext'] }, width: number, height: number) {
-    canvasAndContext.canvas.width = width;
-    canvasAndContext.canvas.height = height;
-  }
-
-  destroy(canvasAndContext: { canvas: ReturnType<typeof createCanvas>; context: ReturnType<typeof createCanvas>['getContext'] }) {
-    canvasAndContext.canvas.width = 0;
-    canvasAndContext.canvas.height = 0;
-    // @ts-expect-error - cleanup
-    canvasAndContext.canvas = null;
-    // @ts-expect-error - cleanup
-    canvasAndContext.context = null;
-  }
-}
-
-// PDF转图片
-async function pdfToImages(pdfBuffer: Buffer): Promise<string[]> {
-  const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const path = await import('path');
-  const fs = await import('fs');
-  
-  // 设置worker路径
-  const workerPath = path.join(process.cwd(), 'public', 'pdf.worker.mjs');
-  if (fs.existsSync(workerPath)) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = workerPath;
-  }
-  
-  const images: string[] = [];
-  
-  try {
-    const pdfDoc = await pdfjsLib.getDocument({
-      data: new Uint8Array(pdfBuffer),
-      verbosity: 0,
-    }).promise;
-    
-    const numPages = pdfDoc.numPages;
-    const canvasFactory = new NodeCanvasFactory();
-    
-    for (let i = 1; i <= numPages; i++) {
-      const page = await pdfDoc.getPage(i);
-      const scale = 2;
-      const viewport = page.getViewport({ scale });
-      
-      const canvasAndContext = canvasFactory.create(viewport.width, viewport.height);
-      
-      // 设置背景为白色
-      canvasAndContext.context.fillStyle = 'white';
-      canvasAndContext.context.fillRect(0, 0, viewport.width, viewport.height);
-      
-      // 渲染PDF页面 - 使用any绕过类型检查
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await page.render({
-        canvasContext: canvasAndContext.context as unknown as CanvasRenderingContext2D,
-        viewport: viewport,
-        canvasFactory: canvasFactory as unknown as object,
-      } as any).promise;
-      
-      // 转换为base64
-      const imageData = (canvasAndContext.canvas as ReturnType<typeof createCanvas>).toDataURL('image/png');
-      images.push(imageData);
-      
-      canvasFactory.destroy(canvasAndContext as unknown as { canvas: ReturnType<typeof createCanvas>; context: ReturnType<typeof createCanvas>['getContext'] });
-    }
-  } catch (error) {
-    console.error('PDF rendering error:', error);
-    throw error;
-  }
-  
-  return images;
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -122,26 +18,15 @@ export async function POST(request: NextRequest) {
     let imageDataList: string[] = [];
 
     if (isPdf) {
-      // PDF文件：将每页转换为图片
-      try {
-        const pdfBase64 = fileData.split(',')[1];
-        const pdfBuffer = Buffer.from(pdfBase64, 'base64');
-        
-        imageDataList = await pdfToImages(pdfBuffer);
-        
-        if (imageDataList.length === 0) {
-          return NextResponse.json(
-            { recognitionSuccess: false, errorMessage: 'PDF文件转换失败，请确保文件格式正确' },
-            { status: 400 }
-          );
-        }
-      } catch (pdfError) {
-        console.error('PDF转换错误:', pdfError);
-        return NextResponse.json(
-          { recognitionSuccess: false, errorMessage: 'PDF文件转换失败，请确保文件格式正确' },
-          { status: 400 }
-        );
-      }
+      // PDF文件：前端应该已经转换为图片
+      // 如果仍然是PDF格式，返回错误提示
+      return NextResponse.json(
+        { 
+          recognitionSuccess: false, 
+          errorMessage: 'PDF文件需要在前端转换为图片后上传，或者请上传图片格式的发票' 
+        },
+        { status: 400 }
+      );
     } else {
       // 图片文件：直接使用
       imageDataList.push(fileData);
