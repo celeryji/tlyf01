@@ -1,13 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
-import * as pdfjsLib from 'pdfjs-dist';
 import { createCanvas } from 'canvas';
 
-// 设置PDF.js的worker路径
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs-dist/build/pdf.worker.mjs';
+// 动态导入pdfjs-dist/legacy以避免Node.js环境问题
+let pdfjsLib: typeof import('pdfjs-dist/legacy/build/pdf.mjs');
+
+// Node.js环境polyfill
+if (typeof globalThis.DOMMatrix === 'undefined') {
+  // @ts-expect-error - polyfill for Node.js
+  globalThis.DOMMatrix = class DOMMatrix {
+    a = 1; b = 0; c = 0; d = 1; e = 0; f = 0;
+    constructor() {}
+    scale() { return this; }
+    translate() { return this; }
+    rotate() { return this; }
+    multiply() { return this; }
+    inverse() { return this; }
+    transformPoint() { return { x: 0, y: 0 }; }
+  };
+}
 
 export async function POST(request: NextRequest) {
   try {
+    // 动态加载pdfjs-dist/legacy
+    if (!pdfjsLib) {
+      pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    }
+    
     const { fileData } = await request.json();
 
     if (!fileData) {
@@ -29,7 +48,7 @@ export async function POST(request: NextRequest) {
         const pdfBuffer = Buffer.from(pdfBase64, 'base64');
         
         const pdfDoc = await pdfjsLib.getDocument({
-          data: pdfBuffer,
+          data: new Uint8Array(pdfBuffer),
           useWorkerFetch: false,
           isEvalSupported: false,
           useSystemFonts: true,
@@ -57,7 +76,7 @@ export async function POST(request: NextRequest) {
             canvas: canvas as unknown as HTMLCanvasElement,
           };
           
-          await page.render(renderContext).promise;
+          await page.render(renderContext as Parameters<typeof page.render>[0]).promise;
           
           // 转换为base64
           const imageData = canvas.toDataURL('image/png');
