@@ -187,24 +187,26 @@ export default function RailwayPaymentManagement() {
     const files = event.target.files;
     if (!files || files.length === 0) return;
 
-    // 验证文件类型
-    const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
-    if (imageFiles.length === 0) {
-      setUploadError('请上传图片文件');
+    // 验证文件类型（支持图片和PDF）
+    const validFiles = Array.from(files).filter(file => 
+      file.type.startsWith('image/') || file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+    );
+    if (validFiles.length === 0) {
+      setUploadError('请上传图片或PDF文件');
       return;
     }
 
-    if (imageFiles.length < files.length) {
-      setUploadError('部分非图片文件已跳过');
+    if (validFiles.length < files.length) {
+      setUploadError('部分非图片/PDF文件已跳过');
     }
 
     setIsUploading(true);
     setUploadError('');
 
     try {
-      // 处理每个图片文件
-      for (const file of imageFiles) {
-        const base64Image = await new Promise<string>((resolve, reject) => {
+      // 处理每个文件
+      for (const file of validFiles) {
+        const base64Data = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = (e) => resolve(e.target?.result as string);
           reader.onerror = () => reject(new Error('文件读取失败'));
@@ -218,75 +220,77 @@ export default function RailwayPaymentManagement() {
           attachments: [...prev.attachments, {
             id: attachmentId,
             name: file.name,
-            data: base64Image,
+            data: base64Data,
           }],
         }));
 
-        // 调用识别API
-        try {
-          const response = await fetch('/api/recognize-invoice', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ imageData: base64Image }),
-          });
+        // 调用识别API（仅图片文件）
+        if (file.type.startsWith('image/')) {
+          try {
+            const response = await fetch('/api/recognize-invoice', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ imageData: base64Data }),
+            });
 
-          const result = await response.json();
+            const result = await response.json();
 
-          if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
-            // 添加所有识别到的发票明细行，以及印花税明细行
-            const newDetails: Array<{
-              invoiceType: InvoiceType;
-              taxRate: number;
-              payableAmountWithTax: string;
-              payableAmountWithoutTax: string;
-              payableTaxAmount: string;
-              isManualEdit: boolean;
-            }> = [];
-            
-            result.invoices.forEach((invoice: {
-              invoiceType: string;
-              taxRate: number;
-              amountWithTax: number;
-              amountWithoutTax: number;
-              taxAmount: number;
-              hasStampDuty?: boolean;
-              stampDutyAmount?: number;
-            }) => {
-              // 添加发票明细行
-              newDetails.push({
-                invoiceType: invoice.invoiceType as InvoiceType,
-                taxRate: invoice.taxRate,
-                payableAmountWithTax: invoice.amountWithTax.toString(),
-                payableAmountWithoutTax: invoice.amountWithoutTax.toString(),
-                payableTaxAmount: invoice.taxAmount.toString(),
-                isManualEdit: false,
-              });
+            if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
+              // 添加所有识别到的发票明细行，以及印花税明细行
+              const newDetails: Array<{
+                invoiceType: InvoiceType;
+                taxRate: number;
+                payableAmountWithTax: string;
+                payableAmountWithoutTax: string;
+                payableTaxAmount: string;
+                isManualEdit: boolean;
+              }> = [];
               
-              // 如果有印花税，额外添加印花税明细行
-              if (invoice.hasStampDuty && invoice.stampDutyAmount && invoice.stampDutyAmount > 0) {
+              result.invoices.forEach((invoice: {
+                invoiceType: string;
+                taxRate: number;
+                amountWithTax: number;
+                amountWithoutTax: number;
+                taxAmount: number;
+                hasStampDuty?: boolean;
+                stampDutyAmount?: number;
+              }) => {
+                // 添加发票明细行
                 newDetails.push({
-                  invoiceType: '印花税' as InvoiceType,
-                  taxRate: 0,
-                  payableAmountWithTax: invoice.stampDutyAmount.toString(),
-                  payableAmountWithoutTax: invoice.stampDutyAmount.toString(),
-                  payableTaxAmount: '0',
+                  invoiceType: invoice.invoiceType as InvoiceType,
+                  taxRate: invoice.taxRate,
+                  payableAmountWithTax: invoice.amountWithTax.toString(),
+                  payableAmountWithoutTax: invoice.amountWithoutTax.toString(),
+                  payableTaxAmount: invoice.taxAmount.toString(),
                   isManualEdit: false,
                 });
-              }
-            });
-            
-            setFormData(prev => ({
-              ...prev,
-              details: [...prev.details, ...newDetails],
-            }));
-          } else {
-            // 识别失败但不影响附件保存
-            console.warn('发票识别失败:', result.errorMessage);
+                
+                // 如果有印花税，额外添加印花税明细行
+                if (invoice.hasStampDuty && invoice.stampDutyAmount && invoice.stampDutyAmount > 0) {
+                  newDetails.push({
+                    invoiceType: '印花税' as InvoiceType,
+                    taxRate: 0,
+                    payableAmountWithTax: invoice.stampDutyAmount.toString(),
+                    payableAmountWithoutTax: invoice.stampDutyAmount.toString(),
+                    payableTaxAmount: '0',
+                    isManualEdit: false,
+                  });
+                }
+              });
+              
+              setFormData(prev => ({
+                ...prev,
+                details: [...prev.details, ...newDetails],
+              }));
+            } else {
+              // 识别失败但不影响附件保存
+              console.warn('发票识别失败:', result.errorMessage);
+            }
+          } catch {
+            console.warn('发票识别服务异常');
           }
-        } catch {
-          console.warn('发票识别服务异常');
         }
       }
     } catch {
@@ -1478,7 +1482,7 @@ export default function RailwayPaymentManagement() {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.pdf,application/pdf"
                     multiple
                     onChange={handleInvoiceUpload}
                     className="hidden"
@@ -1692,7 +1696,7 @@ export default function RailwayPaymentManagement() {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.pdf,application/pdf"
                     multiple
                     onChange={handleInvoiceUpload}
                     className="hidden"
@@ -1864,7 +1868,7 @@ export default function RailwayPaymentManagement() {
         </DialogContent>
       </Dialog>
 
-      {/* 图片预览弹窗 */}
+      {/* 附件预览弹窗 */}
       <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
           <DialogHeader>
@@ -1872,7 +1876,11 @@ export default function RailwayPaymentManagement() {
           </DialogHeader>
           {previewImage && (
             <div className="flex justify-center">
-              <img src={previewImage} alt="附件预览" className="max-w-full max-h-[70vh] object-contain" />
+              {previewImage.startsWith('data:application/pdf') ? (
+                <iframe src={previewImage} className="w-full h-[70vh]" title="PDF预览" />
+              ) : (
+                <img src={previewImage} alt="附件预览" className="max-w-full max-h-[70vh] object-contain" />
+              )}
             </div>
           )}
           <DialogFooter>
