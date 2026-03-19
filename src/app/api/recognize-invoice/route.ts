@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
+import * as pdfjsLib from 'pdfjs-dist';
+import { createCanvas } from 'canvas';
+
+// 设置PDF.js的worker路径
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs-dist/build/pdf.worker.mjs';
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,16 +20,85 @@ export async function POST(request: NextRequest) {
 
     // 判断文件类型
     const isPdf = fileData.startsWith('data:application/pdf');
-    const fileType = isPdf ? 'PDF文件' : '图片';
+    let imageDataList: string[] = [];
 
-    // 构建识别发票的消息
-    const messages = [
-      {
-        role: 'user' as const,
-        content: [
-          {
-            type: 'text' as const,
-            text: `请仔细识别这个${fileType}中的所有发票，提取每张发票的信息并以JSON格式返回。
+    if (isPdf) {
+      // PDF文件：将每页转换为图片
+      try {
+        const pdfBase64 = fileData.split(',')[1];
+        const pdfBuffer = Buffer.from(pdfBase64, 'base64');
+        
+        const pdfDoc = await pdfjsLib.getDocument({
+          data: pdfBuffer,
+          useWorkerFetch: false,
+          isEvalSupported: false,
+          useSystemFonts: true,
+        }).promise;
+        
+        const numPages = pdfDoc.numPages;
+        
+        for (let i = 1; i <= numPages; i++) {
+          const page = await pdfDoc.getPage(i);
+          const scale = 2;
+          const viewport = page.getViewport({ scale });
+          
+          // 创建canvas
+          const canvas = createCanvas(viewport.width, viewport.height);
+          const context = canvas.getContext('2d');
+          
+          // 设置背景为白色
+          context.fillStyle = 'white';
+          context.fillRect(0, 0, viewport.width, viewport.height);
+          
+          // 渲染PDF页面
+          const renderContext = {
+            canvasContext: context as unknown as CanvasRenderingContext2D,
+            viewport: viewport,
+            canvas: canvas as unknown as HTMLCanvasElement,
+          };
+          
+          await page.render(renderContext).promise;
+          
+          // 转换为base64
+          const imageData = canvas.toDataURL('image/png');
+          imageDataList.push(imageData);
+        }
+      } catch (pdfError) {
+        console.error('PDF转换错误:', pdfError);
+        return NextResponse.json(
+          { recognitionSuccess: false, errorMessage: 'PDF文件转换失败，请确保文件格式正确' },
+          { status: 400 }
+        );
+      }
+    } else {
+      // 图片文件：直接使用
+      imageDataList.push(fileData);
+    }
+
+    const fileType = isPdf ? 'PDF文件' : '图片';
+    const allResults: Array<{
+      invoiceType: string;
+      taxRate: number;
+      amountWithTax: number;
+      amountWithoutTax: number;
+      taxAmount: number;
+      hasStampDuty: boolean;
+      stampDutyAmount: number;
+    }> = [];
+
+    // 处理每张图片
+    for (let idx = 0; idx < imageDataList.length; idx++) {
+      const imageData = imageDataList[idx];
+      const pageText = imageDataList.length > 1 ? `（第${idx + 1}页）` : '';
+      
+      // 构建识别发票的消息
+      const messages = [
+        {
+          role: 'user' as const,
+          content: [
+            {
+              type: 'text' as const,
+              text: `请仔细识别这个${fileType}${pageText}中的所有发票，提取每张发票的信息并以JSON格式返回。
 
 注意：${fileType}中可能包含多张发票，请务必识别所有发票，不要遗漏任何一张。
 
@@ -76,68 +150,67 @@ export async function POST(request: NextRequest) {
 2. 如果${fileType}中没有发票或无法识别，设置recognitionSuccess为false并说明原因
 3. 确保totalInvoiceCount与invoices数组长度一致
 4. 务必检查每张增值税专票的备注栏是否有印花税`,
-          },
-          {
-            type: 'image_url' as const,
-            image_url: {
-              url: fileData,
-              detail: 'high' as const,
             },
-          },
-        ],
-      },
-    ];
+            {
+              type: 'image_url' as const,
+              image_url: {
+                url: imageData,
+                detail: 'high' as const,
+              },
+            },
+          ],
+        },
+      ];
 
-    const response = await client.invoke(messages, {
-      model: 'doubao-seed-1-6-vision-250815',
-      temperature: 0.1,
-    });
+      const response = await client.invoke(messages, {
+        model: 'doubao-seed-1-6-vision-250815',
+        temperature: 0.1,
+      });
 
-    // 解析返回的JSON
-    let result;
-    try {
-      // 尝试提取JSON内容
-      const content = response.content;
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        result = JSON.parse(jsonMatch[0]);
-        
-        // 验证识别结果
-        if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
-          // 确保每张发票的数据完整
-          result.invoices = result.invoices.map((invoice: {
-            invoiceType: string;
-            taxRate: number;
-            amountWithTax: number;
-            amountWithoutTax: number;
-            taxAmount: number;
-            hasStampDuty?: boolean;
-            stampDutyAmount?: number;
-          }) => ({
-            invoiceType: invoice.invoiceType || '增值税普票',
-            taxRate: invoice.taxRate || 0,
-            amountWithTax: invoice.amountWithTax || 0,
-            amountWithoutTax: invoice.amountWithoutTax || 0,
-            taxAmount: invoice.taxAmount || 0,
-            hasStampDuty: invoice.hasStampDuty || false,
-            stampDutyAmount: invoice.stampDutyAmount || 0,
-          }));
-          result.totalInvoiceCount = result.invoices.length;
+      // 解析返回的JSON
+      try {
+        const content = response.content;
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const result = JSON.parse(jsonMatch[0]);
+          
+          if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
+            allResults.push(...result.invoices.map((invoice: {
+              invoiceType: string;
+              taxRate: number;
+              amountWithTax: number;
+              amountWithoutTax: number;
+              taxAmount: number;
+              hasStampDuty?: boolean;
+              stampDutyAmount?: number;
+            }) => ({
+              invoiceType: invoice.invoiceType || '增值税普票',
+              taxRate: invoice.taxRate || 0,
+              amountWithTax: invoice.amountWithTax || 0,
+              amountWithoutTax: invoice.amountWithoutTax || 0,
+              taxAmount: invoice.taxAmount || 0,
+              hasStampDuty: invoice.hasStampDuty || false,
+              stampDutyAmount: invoice.stampDutyAmount || 0,
+            })));
+          }
         }
-      } else {
-        result = {
-          recognitionSuccess: false,
-          errorMessage: '无法解析识别结果',
-        };
+      } catch {
+        console.warn(`第${idx + 1}页识别结果解析失败`);
       }
-    } catch {
-      result = {
-        recognitionSuccess: false,
-        errorMessage: '识别结果格式错误',
-      };
     }
 
-    return NextResponse.json(result);
+    if (allResults.length > 0) {
+      return NextResponse.json({
+        recognitionSuccess: true,
+        invoices: allResults,
+        totalInvoiceCount: allResults.length,
+      });
+    } else {
+      return NextResponse.json({
+        recognitionSuccess: false,
+        errorMessage: `${fileType}中未识别到有效发票`,
+      });
+    }
   } catch (error) {
     console.error('发票识别错误:', error);
     return NextResponse.json(
