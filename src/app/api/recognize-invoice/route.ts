@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
-import { createCanvas } from 'canvas';
+import { createCanvas, loadImage, Image } from 'canvas';
 
 // Node.js环境polyfill
 if (typeof globalThis.DOMMatrix === 'undefined') {
@@ -17,14 +17,45 @@ if (typeof globalThis.DOMMatrix === 'undefined') {
   };
 }
 
-// PDF转图片 - 使用pdf-parse提取信息，然后使用sharp或其他方式处理
+// 提供Image polyfill
+if (typeof globalThis.Image === 'undefined') {
+  // @ts-expect-error - polyfill for Node.js
+  globalThis.Image = Image;
+}
+
+// 创建NodeCanvasFactory
+class NodeCanvasFactory {
+  create(width: number, height: number) {
+    const canvas = createCanvas(width, height);
+    const context = canvas.getContext('2d');
+    return {
+      canvas,
+      context,
+    };
+  }
+
+  reset(canvasAndContext: { canvas: ReturnType<typeof createCanvas>; context: ReturnType<typeof createCanvas>['getContext'] }, width: number, height: number) {
+    canvasAndContext.canvas.width = width;
+    canvasAndContext.canvas.height = height;
+  }
+
+  destroy(canvasAndContext: { canvas: ReturnType<typeof createCanvas>; context: ReturnType<typeof createCanvas>['getContext'] }) {
+    canvasAndContext.canvas.width = 0;
+    canvasAndContext.canvas.height = 0;
+    // @ts-expect-error - cleanup
+    canvasAndContext.canvas = null;
+    // @ts-expect-error - cleanup
+    canvasAndContext.context = null;
+  }
+}
+
+// PDF转图片
 async function pdfToImages(pdfBuffer: Buffer): Promise<string[]> {
-  // 使用pdfjs-dist legacy版本
   const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const path = await import('path');
   const fs = await import('fs');
   
-  // 设置worker路径 - 使用文件系统路径
+  // 设置worker路径
   const workerPath = path.join(process.cwd(), 'public', 'pdf.worker.mjs');
   if (fs.existsSync(workerPath)) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = workerPath;
@@ -33,37 +64,38 @@ async function pdfToImages(pdfBuffer: Buffer): Promise<string[]> {
   const images: string[] = [];
   
   try {
-    // 使用disableWorker选项
     const pdfDoc = await pdfjsLib.getDocument({
       data: new Uint8Array(pdfBuffer),
       verbosity: 0,
     }).promise;
     
     const numPages = pdfDoc.numPages;
+    const canvasFactory = new NodeCanvasFactory();
     
     for (let i = 1; i <= numPages; i++) {
       const page = await pdfDoc.getPage(i);
       const scale = 2;
       const viewport = page.getViewport({ scale });
       
-      // 创建canvas
-      const canvas = createCanvas(viewport.width, viewport.height);
-      const context = canvas.getContext('2d');
+      const canvasAndContext = canvasFactory.create(viewport.width, viewport.height);
       
       // 设置背景为白色
-      context.fillStyle = 'white';
-      context.fillRect(0, 0, viewport.width, viewport.height);
+      canvasAndContext.context.fillStyle = 'white';
+      canvasAndContext.context.fillRect(0, 0, viewport.width, viewport.height);
       
-      // 渲染PDF页面
+      // 渲染PDF页面 - 使用any绕过类型检查
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await page.render({
-        canvasContext: context as unknown as CanvasRenderingContext2D,
+        canvasContext: canvasAndContext.context as unknown as CanvasRenderingContext2D,
         viewport: viewport,
-        canvas: canvas as unknown as HTMLCanvasElement,
-      } as Parameters<typeof page.render>[0]).promise;
+        canvasFactory: canvasFactory as unknown as object,
+      } as any).promise;
       
       // 转换为base64
-      const imageData = canvas.toDataURL('image/png');
+      const imageData = (canvasAndContext.canvas as ReturnType<typeof createCanvas>).toDataURL('image/png');
       images.push(imageData);
+      
+      canvasFactory.destroy(canvasAndContext as unknown as { canvas: ReturnType<typeof createCanvas>; context: ReturnType<typeof createCanvas>['getContext'] });
     }
   } catch (error) {
     console.error('PDF rendering error:', error);
