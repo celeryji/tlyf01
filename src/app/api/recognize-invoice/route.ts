@@ -3,15 +3,19 @@ import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 
 export async function POST(request: NextRequest) {
   try {
-    const { imageData } = await request.json();
+    const { fileData } = await request.json();
 
-    if (!imageData) {
-      return NextResponse.json({ error: '请提供图片数据' }, { status: 400 });
+    if (!fileData) {
+      return NextResponse.json({ error: '请提供文件数据' }, { status: 400 });
     }
 
     const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
     const config = new Config();
     const client = new LLMClient(config, customHeaders);
+
+    // 判断文件类型
+    const isPdf = fileData.startsWith('data:application/pdf');
+    const fileType = isPdf ? 'PDF文件' : '图片';
 
     // 构建识别发票的消息
     const messages = [
@@ -20,9 +24,9 @@ export async function POST(request: NextRequest) {
         content: [
           {
             type: 'text' as const,
-            text: `请仔细识别这张图片中的所有发票，提取每张发票的信息并以JSON格式返回。
+            text: `请仔细识别这个${fileType}中的所有发票，提取每张发票的信息并以JSON格式返回。
 
-注意：图片中可能包含多张发票，请务必识别所有发票，不要遗漏任何一张。
+注意：${fileType}中可能包含多张发票，请务必识别所有发票，不要遗漏任何一张。
 
 特别重要：对于增值税专票，请仔细检查发票的"备注"栏，如果备注中包含"印花税"字样，请提取印花税金额。
 
@@ -68,15 +72,15 @@ export async function POST(request: NextRequest) {
 - 所有金额保留两位小数
 
 重要提示：
-1. 请仔细检查图片，不要遗漏任何一张发票
-2. 如果图片中没有发票或无法识别，设置recognitionSuccess为false并说明原因
+1. 请仔细检查${fileType}，不要遗漏任何一张发票
+2. 如果${fileType}中没有发票或无法识别，设置recognitionSuccess为false并说明原因
 3. 确保totalInvoiceCount与invoices数组长度一致
 4. 务必检查每张增值税专票的备注栏是否有印花税`,
           },
           {
             type: 'image_url' as const,
             image_url: {
-              url: imageData,
+              url: fileData,
               detail: 'high' as const,
             },
           },

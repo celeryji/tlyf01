@@ -224,15 +224,15 @@ export default function RailwayPaymentManagement() {
           }],
         }));
 
-        // 调用识别API（仅图片文件）
-        if (file.type.startsWith('image/')) {
+        // 调用识别API（支持图片和PDF文件）
+        if (file.type.startsWith('image/') || file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
           try {
             const response = await fetch('/api/recognize-invoice', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
               },
-              body: JSON.stringify({ imageData: base64Data }),
+              body: JSON.stringify({ fileData: base64Data }),
             });
 
             const result = await response.json();
