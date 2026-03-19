@@ -2,9 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { createCanvas } from 'canvas';
 
-// 动态导入pdfjs-dist/legacy以避免Node.js环境问题
-let pdfjsLib: typeof import('pdfjs-dist/legacy/build/pdf.mjs');
-
 // Node.js环境polyfill
 if (typeof globalThis.DOMMatrix === 'undefined') {
   // @ts-expect-error - polyfill for Node.js
@@ -20,13 +17,64 @@ if (typeof globalThis.DOMMatrix === 'undefined') {
   };
 }
 
+// PDF转图片 - 使用pdf-parse提取信息，然后使用sharp或其他方式处理
+async function pdfToImages(pdfBuffer: Buffer): Promise<string[]> {
+  // 使用pdfjs-dist legacy版本
+  const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const path = await import('path');
+  const fs = await import('fs');
+  
+  // 设置worker路径 - 使用文件系统路径
+  const workerPath = path.join(process.cwd(), 'public', 'pdf.worker.mjs');
+  if (fs.existsSync(workerPath)) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = workerPath;
+  }
+  
+  const images: string[] = [];
+  
+  try {
+    // 使用disableWorker选项
+    const pdfDoc = await pdfjsLib.getDocument({
+      data: new Uint8Array(pdfBuffer),
+      verbosity: 0,
+    }).promise;
+    
+    const numPages = pdfDoc.numPages;
+    
+    for (let i = 1; i <= numPages; i++) {
+      const page = await pdfDoc.getPage(i);
+      const scale = 2;
+      const viewport = page.getViewport({ scale });
+      
+      // 创建canvas
+      const canvas = createCanvas(viewport.width, viewport.height);
+      const context = canvas.getContext('2d');
+      
+      // 设置背景为白色
+      context.fillStyle = 'white';
+      context.fillRect(0, 0, viewport.width, viewport.height);
+      
+      // 渲染PDF页面
+      await page.render({
+        canvasContext: context as unknown as CanvasRenderingContext2D,
+        viewport: viewport,
+        canvas: canvas as unknown as HTMLCanvasElement,
+      } as Parameters<typeof page.render>[0]).promise;
+      
+      // 转换为base64
+      const imageData = canvas.toDataURL('image/png');
+      images.push(imageData);
+    }
+  } catch (error) {
+    console.error('PDF rendering error:', error);
+    throw error;
+  }
+  
+  return images;
+}
+
 export async function POST(request: NextRequest) {
   try {
-    // 动态加载pdfjs-dist/legacy
-    if (!pdfjsLib) {
-      pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
-    }
-    
     const { fileData } = await request.json();
 
     if (!fileData) {
@@ -47,40 +95,13 @@ export async function POST(request: NextRequest) {
         const pdfBase64 = fileData.split(',')[1];
         const pdfBuffer = Buffer.from(pdfBase64, 'base64');
         
-        const pdfDoc = await pdfjsLib.getDocument({
-          data: new Uint8Array(pdfBuffer),
-          useWorkerFetch: false,
-          isEvalSupported: false,
-          useSystemFonts: true,
-        }).promise;
+        imageDataList = await pdfToImages(pdfBuffer);
         
-        const numPages = pdfDoc.numPages;
-        
-        for (let i = 1; i <= numPages; i++) {
-          const page = await pdfDoc.getPage(i);
-          const scale = 2;
-          const viewport = page.getViewport({ scale });
-          
-          // 创建canvas
-          const canvas = createCanvas(viewport.width, viewport.height);
-          const context = canvas.getContext('2d');
-          
-          // 设置背景为白色
-          context.fillStyle = 'white';
-          context.fillRect(0, 0, viewport.width, viewport.height);
-          
-          // 渲染PDF页面
-          const renderContext = {
-            canvasContext: context as unknown as CanvasRenderingContext2D,
-            viewport: viewport,
-            canvas: canvas as unknown as HTMLCanvasElement,
-          };
-          
-          await page.render(renderContext as Parameters<typeof page.render>[0]).promise;
-          
-          // 转换为base64
-          const imageData = canvas.toDataURL('image/png');
-          imageDataList.push(imageData);
+        if (imageDataList.length === 0) {
+          return NextResponse.json(
+            { recognitionSuccess: false, errorMessage: 'PDF文件转换失败，请确保文件格式正确' },
+            { status: 400 }
+          );
         }
       } catch (pdfError) {
         console.error('PDF转换错误:', pdfError);
