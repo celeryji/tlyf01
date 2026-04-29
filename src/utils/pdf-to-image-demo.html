@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF 转图片工具 - 原生 JS 版本</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #333;
+    }
+    .container {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    .upload-area {
+      border: 2px dashed #ccc;
+      border-radius: 8px;
+      padding: 40px;
+      text-align: center;
+      margin-bottom: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .upload-area:hover {
+      border-color: #007bff;
+      background: #f8f9ff;
+    }
+    .upload-area input {
+      display: none;
+    }
+    .upload-icon {
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #007bff;
+      color: white;
+    }
+    .btn-primary:hover {
+      background: #0056b3;
+    }
+    .btn-success {
+      background: #28a745;
+      color: white;
+    }
+    .btn-success:hover {
+      background: #1e7e34;
+    }
+    .info {
+      background: #e7f3ff;
+      border: 1px solid #b8daff;
+      border-radius: 6px;
+      padding: 15px;
+      margin-bottom: 20px;
+    }
+    .info h3 {
+      font-size: 14px;
+      margin-bottom: 10px;
+      color: #004085;
+    }
+    .info ul {
+      font-size: 13px;
+      color: #495057;
+      padding-left: 20px;
+    }
+    .info li {
+      margin-bottom: 5px;
+    }
+    .progress {
+      margin: 20px 0;
+      display: none;
+    }
+    .progress-bar {
+      height: 20px;
+      background: #e9ecef;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #007bff, #00d2ff);
+      width: 0%;
+      transition: width 0.3s;
+    }
+    .progress-text {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 14px;
+      color: #666;
+    }
+    .preview-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+    .preview-item {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fafafa;
+    }
+    .preview-item img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .preview-item .info {
+      padding: 10px;
+      font-size: 12px;
+      color: #666;
+      text-align: center;
+    }
+    .options {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .option-group {
+      flex: 1;
+      min-width: 150px;
+    }
+    .option-group label {
+      display: block;
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 5px;
+    }
+    .option-group select,
+    .option-group input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .log {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 15px;
+      border-radius: 8px;
+      font-family: 'Consolas', monospace;
+      font-size: 12px;
+      max-height: 200px;
+      overflow-y: auto;
+      margin-top: 20px;
+    }
+    .log-entry {
+      margin-bottom: 5px;
+    }
+    .log-time {
+      color: #858585;
+    }
+    .log-success {
+      color: #4ec9b0;
+    }
+    .log-error {
+      color: #f14c4c;
+    }
+    .log-info {
+      color: #9cdcfe;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>PDF 转图片工具</h1>
+  
+  <div class="container">
+    <div class="info">
+      <h3>功能说明</h3>
+      <ul>
+        <li>支持将 PDF 文件转换为 PNG/JPEG 图片</li>
+        <li>支持多页 PDF，每页单独转换</li>
+        <li>可调节输出清晰度和格式</li>
+        <li>可预览和下载转换后的图片</li>
+      </ul>
+    </div>
+
+    <div class="options">
+      <div class="option-group">
+        <label>输出格式</label>
+        <select id="format">
+          <option value="image/png">PNG（推荐，清晰）</option>
+          <option value="image/jpeg">JPEG（体积小）</option>
+        </select>
+      </div>
+      <div class="option-group">
+        <label>清晰度 (scale)</label>
+        <input type="number" id="scale" value="2" min="0.5" max="4" step="0.5">
+      </div>
+      <div class="option-group">
+        <label>JPEG 质量</label>
+        <input type="number" id="quality" value="0.92" min="0.1" max="1" step="0.1">
+      </div>
+    </div>
+
+    <div class="upload-area" id="uploadArea">
+      <div class="upload-icon">📄</div>
+      <div>点击选择 PDF 文件或将文件拖拽到此处</div>
+      <div style="font-size: 12px; color: #999; margin-top: 10px;">支持 .pdf 文件</div>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf">
+    </div>
+
+    <div class="progress" id="progress">
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-text" id="progressText">准备中...</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="downloadAll" style="display: none;">下载全部图片</button>
+      <button class="btn btn-success" id="uploadToServer" style="display: none;">上传到服务器</button>
+    </div>
+
+    <div class="preview-container" id="previewContainer"></div>
+
+    <div class="log" id="log" style="display: none;"></div>
+  </div>
+
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <script>
+    // 配置 PDF.js worker
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // DOM 元素
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const formatSelect = document.getElementById('format');
+    const scaleInput = document.getElementById('scale');
+    const qualityInput = document.getElementById('quality');
+    const progressDiv = document.getElementById('progress');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const previewContainer = document.getElementById('previewContainer');
+    const downloadAllBtn = document.getElementById('downloadAll');
+    const uploadToServerBtn = document.getElementById('uploadToServer');
+    const logDiv = document.getElementById('log');
+
+    // 全局变量
+    let currentImages = [];
+    let currentFilename = '';
+
+    // 日志函数
+    function log(message, type = 'info') {
+      const time = new Date().toLocaleTimeString();
+      const entry = document.createElement('div');
+      entry.className = `log-entry log-${type}`;
+      entry.innerHTML = `<span class="log-time">[${time}]</span> ${message}`;
+      logDiv.appendChild(entry);
+      logDiv.scrollTop = logDiv.scrollHeight;
+      console.log(`[${type}] ${message}`);
+    }
+
+    // Blob 转 Base64
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    // PDF 转图片核心函数
+    async function pdfToImages(pdfBase64, options = {}) {
+      const {
+        scale = 2,
+        format = 'image/png',
+        quality = 0.92,
+        onProgress = () => {},
+      } = options;
+
+      const images = [];
+
+      // 解析 PDF 数据
+      let base64Data = pdfBase64;
+      if (base64Data.includes(',')) {
+        base64Data = base64Data.split(',')[1];
+      }
+
+      const pdfBuffer = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+
+      // 加载 PDF
+      const pdfDoc = await pdfjsLib.getDocument({
+        data: pdfBuffer,
+      }).promise;
+
+      const numPages = pdfDoc.numPages;
+
+      // 逐页转换
+      for (let i = 1; i <= numPages; i++) {
+        onProgress(i, numPages);
+
+        const page = await pdfDoc.getPage(i);
+        const viewport = page.getViewport({ scale });
+
+        // 创建 Canvas
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        // 白色背景
+        context.fillStyle = 'white';
+        context.fillRect(0, 0, viewport.width, viewport.height);
+
+        // 渲染 PDF
+        await page.render({
+          canvasContext: context,
+          viewport: viewport,
+        }).promise;
+
+        // 转换为 base64
+        const mimeType = format === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+        const imageData = canvas.toDataURL(mimeType, format === 'image/jpeg' ? quality : undefined);
+
+        images.push(imageData);
+
+        // 清理
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+
+      return images;
+    }
+
+    // 处理文件上传
+    async function handleFile(file) {
+      if (!file) return;
+
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        alert('请选择 PDF 文件');
+        return;
+      }
+
+      // 重置状态
+      currentFilename = file.name.replace('.pdf', '');
+      currentImages = [];
+      previewContainer.innerHTML = '';
+      logDiv.style.display = 'block';
+      logDiv.innerHTML = '';
+      log('开始处理文件: ' + file.name);
+      log(`文件大小: ${(file.size / 1024).toFixed(2)} KB`);
+
+      try {
+        // 转换为 base64
+        log('读取文件中...');
+        const base64 = await blobToBase64(file);
+        log('文件读取完成');
+
+        // 获取选项
+        const format = formatSelect.value;
+        const scale = parseFloat(scaleInput.value);
+        const quality = parseFloat(qualityInput.value);
+
+        log(`转换选项: 格式=${format}, 清晰度=${scale}, 质量=${quality}`);
+
+        // 显示进度条
+        progressDiv.style.display = 'block';
+        downloadAllBtn.style.display = 'none';
+        uploadToServerBtn.style.display = 'none';
+
+        // 开始转换
+        log('开始 PDF 转图片...');
+
+        currentImages = await pdfToImages(base64, {
+          scale,
+          format,
+          quality,
+          onProgress: (current, total) => {
+            const percent = Math.round((current / total) * 100);
+            progressFill.style.width = percent + '%';
+            progressText.textContent = `正在转换第 ${current}/${total} 页 (${percent}%)`;
+          }
+        });
+
+        log(`转换完成! 共 ${currentImages.length} 页`, 'success');
+
+        // 隐藏进度条，显示结果
+        progressDiv.style.display = 'none';
+
+        // 显示预览
+        currentImages.forEach((img, i) => {
+          const item = document.createElement('div');
+          item.className = 'preview-item';
+          item.innerHTML = `
+            <img src="${img}" alt="第${i + 1}页">
+            <div class="info">
+              第 ${i + 1} 页<br>
+              ${(img.length / 1024).toFixed(2)} KB
+            </div>
+          `;
+          previewContainer.appendChild(item);
+        });
+
+        // 显示操作按钮
+        downloadAllBtn.style.display = 'inline-block';
+        uploadToServerBtn.style.display = 'inline-block';
+
+      } catch (error) {
+        log('转换失败: ' + error.message, 'error');
+        progressDiv.style.display = 'none';
+        alert('PDF 转换失败: ' + error.message);
+      }
+    }
+
+    // 下载单张图片
+    function downloadImage(base64, filename) {
+      const link = document.createElement('a');
+      link.href = base64;
+      link.download = filename;
+      link.click();
+    }
+
+    // 下载全部图片
+    function downloadAllImages() {
+      currentImages.forEach((img, i) => {
+        const ext = formatSelect.value === 'image/jpeg' ? 'jpg' : 'png';
+        downloadImage(img, `${currentFilename}_page${i + 1}.${ext}`);
+      });
+      log('已触发下载全部图片', 'success');
+    }
+
+    // 上传到服务器
+    async function uploadToServer() {
+      if (currentImages.length === 0) return;
+
+      log('开始上传到服务器...');
+
+      try {
+        for (let i = 0; i < currentImages.length; i++) {
+          const response = await fetch('/api/recognize-invoice', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fileData: currentImages[i] })
+          });
+
+          const result = await response.json();
+          log(`第 ${i + 1} 页上传完成: ${JSON.stringify(result)}`, result.success ? 'success' : 'error');
+        }
+
+        log('全部上传完成!', 'success');
+      } catch (error) {
+        log('上传失败: ' + error.message, 'error');
+      }
+    }
+
+    // 事件绑定
+    uploadArea.addEventListener('click', () => fileInput.click());
+    
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadArea.style.borderColor = '#007bff';
+    });
+
+    uploadArea.addEventListener('dragleave', () => {
+      uploadArea.style.borderColor = '#ccc';
+    });
+
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.style.borderColor = '#ccc';
+      const file = e.dataTransfer.files[0];
+      handleFile(file);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      handleFile(file);
+    });
+
+    downloadAllBtn.addEventListener('click', downloadAllImages);
+    uploadToServerBtn.addEventListener('click', uploadToServer);
+  </script>
+</body>
+</html>
