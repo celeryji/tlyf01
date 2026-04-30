@@ -237,7 +237,7 @@ export default function RailwayPaymentManagement() {
     return images;
   };
 
-  // 处理发票上传识别（支持多文件）
+  // 处理发票上传识别（支持多文件，并行处理）
   const handleInvoiceUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0) return;
@@ -259,16 +259,25 @@ export default function RailwayPaymentManagement() {
     setUploadError('');
 
     try {
-      // 处理每个文件
-      for (const file of validFiles) {
-        const base64Data = await new Promise<string>((resolve, reject) => {
+      // 第一步：并行读取所有文件
+      const fileReadPromises = validFiles.map(file => 
+        new Promise<{ file: File; base64Data: string }>((resolve, reject) => {
           const reader = new FileReader();
-          reader.onload = (e) => resolve(e.target?.result as string);
-          reader.onerror = () => reject(new Error('文件读取失败'));
+          reader.onload = (e) => resolve({ file, base64Data: e.target?.result as string });
+          reader.onerror = () => reject(new Error(`文件 ${file.name} 读取失败`));
           reader.readAsDataURL(file);
-        });
+        })
+      );
 
-        // 添加附件到列表
+      const fileResults = await Promise.allSettled(fileReadPromises);
+      
+      // 收集成功读取的文件
+      const successfulFileResults = fileResults
+        .filter((r): r is PromiseFulfilledResult<{ file: File; base64Data: string }> => r.status === 'fulfilled')
+        .map(r => r.value);
+
+      // 添加所有附件到列表
+      successfulFileResults.forEach(({ file, base64Data }) => {
         const attachmentId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
         setFormData(prev => ({
           ...prev,
@@ -278,95 +287,102 @@ export default function RailwayPaymentManagement() {
             data: base64Data,
           }],
         }));
+      });
 
-        // 判断是否为PDF文件
+      // 第二步：并行处理PDF转换和收集所有待识别图片
+      const imageCollectionPromises = successfulFileResults.map(async ({ file, base64Data }) => {
         const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
         
-        // 如果是PDF，先转换为图片
-        let imagesToProcess: string[] = [];
         if (isPdf) {
           try {
-            imagesToProcess = await pdfToImages(base64Data);
+            const result = await pdfToImages(base64Data);
+            return result.images;
           } catch (pdfError) {
-            console.error('PDF转换失败:', pdfError);
-            setUploadError('PDF文件转换失败，请确保文件格式正确');
-            continue;
+            console.error('PDF转换失败:', file.name, pdfError);
+            return [];
           }
         } else {
-          imagesToProcess = [base64Data];
+          return [base64Data];
         }
+      });
 
-        // 对每张图片调用识别API
-        for (const imageData of imagesToProcess) {
-          try {
-            const response = await fetch('/api/recognize-invoice', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({ fileData: imageData }),
+      const imageArrays = await Promise.all(imageCollectionPromises);
+      const allImages = imageArrays.flat();
+
+      if (allImages.length === 0) {
+        setUploadError('所有文件处理失败，无法识别');
+        return;
+      }
+
+      // 第三步：批量调用识别API（支持并行处理）
+      const response = await fetch('/api/recognize-invoice', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ fileData: allImages }),
+      });
+
+      const result = await response.json();
+      console.log('识别API响应:', result);
+
+      if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
+        // 添加所有识别到的发票明细行，以及印花税明细行
+        const newDetails: Array<{
+          invoiceType: InvoiceType;
+          taxRate: number;
+          payableAmountWithTax: string;
+          payableAmountWithoutTax: string;
+          payableTaxAmount: string;
+          isManualEdit: boolean;
+        }> = [];
+        
+        result.invoices.forEach((invoice: {
+          invoiceType: string;
+          taxRate: number;
+          amountWithTax: number;
+          amountWithoutTax: number;
+          taxAmount: number;
+          hasStampDuty?: boolean;
+          stampDutyAmount?: number;
+        }) => {
+          // 添加发票明细行
+          newDetails.push({
+            invoiceType: invoice.invoiceType as InvoiceType,
+            taxRate: invoice.taxRate,
+            payableAmountWithTax: invoice.amountWithTax.toString(),
+            payableAmountWithoutTax: invoice.amountWithoutTax.toString(),
+            payableTaxAmount: invoice.taxAmount.toString(),
+            isManualEdit: false,
+          });
+          
+          // 如果有印花税，额外添加印花税明细行
+          if (invoice.hasStampDuty && invoice.stampDutyAmount && invoice.stampDutyAmount > 0) {
+            newDetails.push({
+              invoiceType: '印花税' as InvoiceType,
+              taxRate: 0,
+              payableAmountWithTax: invoice.stampDutyAmount.toString(),
+              payableAmountWithoutTax: invoice.stampDutyAmount.toString(),
+              payableTaxAmount: '0',
+              isManualEdit: false,
             });
-
-            const result = await response.json();
-
-            if (result.recognitionSuccess && result.invoices && result.invoices.length > 0) {
-              // 添加所有识别到的发票明细行，以及印花税明细行
-              const newDetails: Array<{
-                invoiceType: InvoiceType;
-                taxRate: number;
-                payableAmountWithTax: string;
-                payableAmountWithoutTax: string;
-                payableTaxAmount: string;
-                isManualEdit: boolean;
-              }> = [];
-              
-              result.invoices.forEach((invoice: {
-                invoiceType: string;
-                taxRate: number;
-                amountWithTax: number;
-                amountWithoutTax: number;
-                taxAmount: number;
-                hasStampDuty?: boolean;
-                stampDutyAmount?: number;
-              }) => {
-                // 添加发票明细行
-                newDetails.push({
-                  invoiceType: invoice.invoiceType as InvoiceType,
-                  taxRate: invoice.taxRate,
-                  payableAmountWithTax: invoice.amountWithTax.toString(),
-                  payableAmountWithoutTax: invoice.amountWithoutTax.toString(),
-                  payableTaxAmount: invoice.taxAmount.toString(),
-                  isManualEdit: false,
-                });
-                
-                // 如果有印花税，额外添加印花税明细行
-                if (invoice.hasStampDuty && invoice.stampDutyAmount && invoice.stampDutyAmount > 0) {
-                  newDetails.push({
-                    invoiceType: '印花税' as InvoiceType,
-                    taxRate: 0,
-                    payableAmountWithTax: invoice.stampDutyAmount.toString(),
-                    payableAmountWithoutTax: invoice.stampDutyAmount.toString(),
-                    payableTaxAmount: '0',
-                    isManualEdit: false,
-                  });
-                }
-              });
-              
-              setFormData(prev => ({
-                ...prev,
-                details: [...prev.details, ...newDetails],
-              }));
-            } else {
-              // 识别失败但不影响附件保存
-              console.warn('发票识别失败:', result.errorMessage);
-            }
-          } catch {
-            console.warn('发票识别服务异常');
           }
+        });
+        
+        setFormData(prev => ({
+          ...prev,
+          details: [...prev.details, ...newDetails],
+        }));
+      } else {
+        // 识别失败但不影响附件保存
+        console.warn('发票识别失败:', result.errorMessage);
+        if (result.errorMessage) {
+          setUploadError(result.errorMessage);
         }
       }
-    } catch {
-      setUploadError('文件处理失败');
+    } catch (error) {
+      console.error('文件处理失败:', error);
+      setUploadError('文件处理失败，请重试');
     } finally {
       setIsUploading(false);
     }
